@@ -10,7 +10,7 @@ function RequireUser({ children }: { children: React.ReactNode }) {
   if (!user) return <Navigate to="/welcome" replace />;
   return <>{children}</>;
 }
-  
+
 export default function App() {
   return (
     <BrowserRouter basename="/codraft">

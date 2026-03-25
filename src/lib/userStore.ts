@@ -21,10 +21,7 @@ function openDB(): Promise<IDBDatabase> {
 export async function getUser(): Promise<User | null> {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const req = db
-      .transaction(STORE, "readonly")
-      .objectStore(STORE)
-      .get(KEY);
+    const req = db.transaction(STORE, "readonly").objectStore(STORE).get(KEY);
     req.onsuccess = () => resolve((req.result as User) ?? null);
     req.onerror = () => reject(req.error);
   });

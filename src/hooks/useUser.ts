@@ -1,9 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  getUser,
-  saveUser as persistUser,
-  type User,
-} from "@/lib/userStore";
+import { getUser, saveUser as persistUser, type User } from "@/lib/userStore";
 
 interface UseUserResult {
   user: User | null;
