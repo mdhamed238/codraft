@@ -1,24 +1,29 @@
 import * as Y from "yjs";
 import { WebrtcProvider } from "y-webrtc";
 import { IndexeddbPersistence } from "y-indexeddb";
+import { getUserColor } from "@/lib/userColors";
+import type { Role, UserAwareness, OwnerAwareness } from "@/types";
 
 const SIGNALING_SERVERS = [
   import.meta.env.VITE_SIGNALING_URL || "wss://signaling.yjs.dev",
 ];
 
-/**
- * Create a new Y.Doc with the CoDraft document structure:
- * - Y.Text("content") → Markdown source
- * - Y.Map("comments") → Comments map
- * - Y.Map("meta")     → Document metadata (deletion flag, etc.)
- */
 export function createYDoc(): Y.Doc {
   return new Y.Doc();
 }
 
-/**
- * Connect a Y.Doc to a WebRTC room for P2P sync.
- */
+export function getContent(doc: Y.Doc): Y.Text {
+  return doc.getText("content");
+}
+
+export function getComments(doc: Y.Doc): Y.Map<unknown> {
+  return doc.getMap("comments");
+}
+
+export function getMeta(doc: Y.Doc): Y.Map<unknown> {
+  return doc.getMap("meta");
+}
+
 export function createWebRTCProvider(
   doc: Y.Doc,
   roomId: string,
@@ -28,12 +33,84 @@ export function createWebRTCProvider(
   });
 }
 
-/**
- * Persist a Y.Doc to IndexedDB for offline support.
- */
 export function createIndexedDBProvider(
   doc: Y.Doc,
   roomId: string,
 ): IndexeddbPersistence {
   return new IndexeddbPersistence(roomId, doc);
+}
+
+function colorFromUUID(uuid: string): string {
+  let hash = 0;
+  for (let i = 0; i < uuid.length; i++) {
+    hash = (hash * 31 + uuid.charCodeAt(i)) | 0;
+  }
+  return getUserColor(Math.abs(hash));
+}
+
+export function setOwnerAwareness(
+  provider: WebrtcProvider,
+  user: { name: string; uuid: string },
+  accessToken: string | null,
+  accessType: "view" | "edit",
+): void {
+  const state: OwnerAwareness = {
+    name: user.name,
+    uuid: user.uuid,
+    color: colorFromUUID(user.uuid),
+    role: "owner",
+    accessToken,
+    accessType,
+  };
+  provider.awareness.setLocalState(state);
+}
+
+export function setPeerAwareness(
+  provider: WebrtcProvider,
+  user: { name: string; uuid: string },
+  role: Role,
+): void {
+  const state: UserAwareness = {
+    name: user.name,
+    uuid: user.uuid,
+    color: colorFromUUID(user.uuid),
+    role,
+  };
+  provider.awareness.setLocalState(state);
+}
+
+export function resolveRole(
+  provider: WebrtcProvider,
+  peerToken: string | null,
+): Role | null {
+  const states = provider.awareness.getStates();
+  for (const [, state] of states) {
+    const s = state as Partial<OwnerAwareness>;
+    if (s.role === "owner" && s.accessToken) {
+      if (peerToken === s.accessToken) {
+        return s.accessType === "edit" ? "editor" : "viewer";
+      }
+      return null;
+    }
+  }
+  return null;
+}
+
+export function onAwarenessChange(
+  provider: WebrtcProvider,
+  callback: (states: Map<number, UserAwareness>) => void,
+): () => void {
+  const handler = () => {
+    callback(provider.awareness.getStates() as Map<number, UserAwareness>);
+  };
+  provider.awareness.on("change", handler);
+  return () => provider.awareness.off("change", handler);
+}
+
+export function isDocumentDeleted(doc: Y.Doc): boolean {
+  return getMeta(doc).get("deleted") === true;
+}
+
+export function markDocumentDeleted(doc: Y.Doc): void {
+  getMeta(doc).set("deleted", true);
 }
