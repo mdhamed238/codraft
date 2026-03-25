@@ -38,3 +38,29 @@ export async function saveUser(username: string, uuid: string): Promise<void> {
     req.onerror = () => reject(req.error);
   });
 }
+
+const FLAG_KEY = "dataWarningShown";
+
+export async function getDataWarningShown(): Promise<boolean> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const req = db
+      .transaction(STORE, "readonly")
+      .objectStore(STORE)
+      .get(FLAG_KEY);
+    req.onsuccess = () => resolve(req.result === true);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function setDataWarningShown(): Promise<void> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const req = db
+      .transaction(STORE, "readwrite")
+      .objectStore(STORE)
+      .put(true, FLAG_KEY);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}

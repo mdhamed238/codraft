@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, FileText } from "lucide-react";
 import { Button, Badge, Banner, Modal } from "@/components/ui";
 import { useUser } from "@/hooks/useUser";
+import { getDataWarningShown, setDataWarningShown } from "@/lib/userStore";
 
 interface Doc {
   id: string;
@@ -42,7 +43,21 @@ export default function DashboardPage() {
   const [docs, setDocs] = useState<Doc[]>(getDocs);
   const [modalOpen, setModalOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
-  const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [showBanner, setShowBanner] = useState(false);
+  const [warningAlreadyShown, setWarningAlreadyShown] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getDataWarningShown().then((shown) => {
+      if (cancelled) return;
+      setWarningAlreadyShown(shown);
+      // Show for returning users who have docs but never saw the warning
+      if (!shown && getDocs().length > 0) setShowBanner(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function handleCreate() {
     const title = newTitle.trim() || "Document sans titre";
@@ -57,6 +72,7 @@ export default function DashboardPage() {
     setDocs(updated);
     setModalOpen(false);
     setNewTitle("");
+    if (!warningAlreadyShown) setShowBanner(true);
     navigate(`/doc/${doc.id}`);
   }
 
@@ -141,11 +157,14 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {!bannerDismissed && (
+        {showBanner && (
           <Banner
             variant="warning"
             message="Vos documents vivent dans ce navigateur. Ne videz pas les données du site."
-            onDismiss={() => setBannerDismissed(true)}
+            onDismiss={() => {
+              setShowBanner(false);
+              void setDataWarningShown();
+            }}
           />
         )}
       </main>
