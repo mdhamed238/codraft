@@ -46,7 +46,7 @@ export default function Modal({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="bg-white rounded-xl shadow-lg max-w-md w-full mx-4 outline-none"
+        className="bg-white rounded-xl shadow-lg w-full max-w-[28rem] mx-4 outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
