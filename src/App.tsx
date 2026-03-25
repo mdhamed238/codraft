@@ -4,7 +4,7 @@ import EditorPage from "@/pages/EditorPage";
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename="/codraft">
       <Routes>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/doc/:roomId" element={<EditorPage />} />
