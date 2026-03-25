@@ -1,0 +1,31 @@
+stages:
+  - lint
+  - test
+  - build
+
+cache:
+  key: ${CI_COMMIT_REF_SLUG}
+  paths:
+    - node_modules/
+
+lint:
+  stage: lint
+  image: node:22
+  script:
+    - npm ci
+    - npm run lint
+    - npm run format:check
+
+test:
+  stage: test
+  image: node:22
+  script:
+    - npm ci
+    - npm run test
+
+build:
+  stage: build
+  image: node:22
+  script:
+    - npm ci
+    - npm run build

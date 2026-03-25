@@ -1,33 +1,39 @@
-import { useEffect, useRef } from 'react'
-import { X } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useEffect, useRef } from "react";
+import { X } from "lucide-react";
+import type { ReactNode } from "react";
 
 interface ModalProps {
-  open: boolean
-  onClose: () => void
-  title: string
-  children: ReactNode
-  footer?: ReactNode
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  footer?: ReactNode;
 }
 
-export default function Modal({ open, onClose, title, children, footer }: ModalProps) {
-  const panelRef = useRef<HTMLDivElement>(null)
+export default function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  footer,
+}: ModalProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!open) return
-    panelRef.current?.focus()
-  }, [open])
+    if (!open) return;
+    panelRef.current?.focus();
+  }, [open]);
 
   useEffect(() => {
-    if (!open) return
+    if (!open) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
-  }, [open, onClose])
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, [open, onClose]);
 
-  if (!open) return null
+  if (!open) return null;
 
   return (
     <div
@@ -41,7 +47,7 @@ export default function Modal({ open, onClose, title, children, footer }: ModalP
         ref={panelRef}
         tabIndex={-1}
         className="bg-white rounded-xl shadow-lg max-w-md w-full mx-4 outline-none"
-        onClick={e => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <h2 id="modal-title" className="text-sm font-medium text-gray-900">
@@ -66,5 +72,5 @@ export default function Modal({ open, onClose, title, children, footer }: ModalP
         )}
       </div>
     </div>
-  )
+  );
 }

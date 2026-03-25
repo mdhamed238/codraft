@@ -1,40 +1,40 @@
-import { WifiOff, Trash2, AlertCircle, AlertTriangle, X } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import { WifiOff, Trash2, AlertCircle, AlertTriangle, X } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
-type BannerVariant = 'offline' | 'deleted' | 'unavailable' | 'warning'
+type BannerVariant = "offline" | "deleted" | "unavailable" | "warning";
 
 interface BannerProps {
-  variant: BannerVariant
-  message: string
-  onDismiss?: () => void
+  variant: BannerVariant;
+  message: string;
+  onDismiss?: () => void;
 }
 
 interface VariantConfig {
-  icon: LucideIcon
-  containerClasses: string
+  icon: LucideIcon;
+  containerClasses: string;
 }
 
 const variantConfig: Record<BannerVariant, VariantConfig> = {
   offline: {
     icon: WifiOff,
-    containerClasses: 'bg-amber-50 border-warning text-amber-800',
+    containerClasses: "bg-amber-50 border-warning text-amber-800",
   },
   deleted: {
     icon: Trash2,
-    containerClasses: 'bg-red-50 border-danger text-red-800',
+    containerClasses: "bg-red-50 border-danger text-red-800",
   },
   unavailable: {
     icon: AlertCircle,
-    containerClasses: 'bg-accent-50 border-accent-500 text-brand-900',
+    containerClasses: "bg-accent-50 border-accent-500 text-brand-900",
   },
   warning: {
     icon: AlertTriangle,
-    containerClasses: 'bg-amber-50 border-warning text-amber-800',
+    containerClasses: "bg-amber-50 border-warning text-amber-800",
   },
-}
+};
 
 export default function Banner({ variant, message, onDismiss }: BannerProps) {
-  const { icon: Icon, containerClasses } = variantConfig[variant]
+  const { icon: Icon, containerClasses } = variantConfig[variant];
 
   return (
     <div
@@ -53,5 +53,5 @@ export default function Banner({ variant, message, onDismiss }: BannerProps) {
         </button>
       )}
     </div>
-  )
+  );
 }

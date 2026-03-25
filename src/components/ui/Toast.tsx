@@ -1,25 +1,25 @@
-import { useEffect } from 'react'
-import { X } from 'lucide-react'
+import { useEffect } from "react";
+import { X } from "lucide-react";
 
-type ToastVariant = 'info' | 'success' | 'warning'
+type ToastVariant = "info" | "success" | "warning";
 
 interface ToastProps {
-  message: string
-  variant: ToastVariant
-  onDismiss: () => void
+  message: string;
+  variant: ToastVariant;
+  onDismiss: () => void;
 }
 
 const variantClasses: Record<ToastVariant, string> = {
-  info:    'bg-accent-50 text-brand-900 border border-accent-500',
-  success: 'bg-green-50 text-green-800 border border-success',
-  warning: 'bg-amber-50 text-amber-800 border border-warning',
-}
+  info: "bg-accent-50 text-brand-900 border border-accent-500",
+  success: "bg-green-50 text-green-800 border border-success",
+  warning: "bg-amber-50 text-amber-800 border border-warning",
+};
 
 export default function Toast({ message, variant, onDismiss }: ToastProps) {
   useEffect(() => {
-    const timer = setTimeout(onDismiss, 5000)
-    return () => clearTimeout(timer)
-  }, [onDismiss])
+    const timer = setTimeout(onDismiss, 5000);
+    return () => clearTimeout(timer);
+  }, [onDismiss]);
 
   return (
     <div
@@ -36,5 +36,5 @@ export default function Toast({ message, variant, onDismiss }: ToastProps) {
         <X size={14} />
       </button>
     </div>
-  )
+  );
 }

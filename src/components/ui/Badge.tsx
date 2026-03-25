@@ -1,20 +1,20 @@
-type BadgeRole = 'owner' | 'editor' | 'viewer'
+type BadgeRole = "owner" | "editor" | "viewer";
 
 interface BadgeProps {
-  role: BadgeRole
+  role: BadgeRole;
 }
 
 const labels: Record<BadgeRole, string> = {
-  owner:  'Propriétaire',
-  editor: 'Éditeur',
-  viewer: 'Lecteur',
-}
+  owner: "Propriétaire",
+  editor: "Éditeur",
+  viewer: "Lecteur",
+};
 
 const colorClasses: Record<BadgeRole, string> = {
-  owner:  'bg-accent-50 text-accent-600',
-  editor: 'bg-green-50 text-green-700',
-  viewer: 'bg-surface-1 text-gray-600',
-}
+  owner: "bg-accent-50 text-accent-600",
+  editor: "bg-green-50 text-green-700",
+  viewer: "bg-surface-1 text-gray-600",
+};
 
 export default function Badge({ role }: BadgeProps) {
   return (
@@ -23,5 +23,5 @@ export default function Badge({ role }: BadgeProps) {
     >
       {labels[role]}
     </span>
-  )
+  );
 }
