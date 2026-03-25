@@ -1,0 +1,43 @@
+const DB_NAME = "codraft-user";
+const STORE = "user";
+const KEY = "current";
+
+export interface User {
+  username: string;
+  uuid: string;
+}
+
+function openDB(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore(STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function getUser(): Promise<User | null> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const req = db
+      .transaction(STORE, "readonly")
+      .objectStore(STORE)
+      .get(KEY);
+    req.onsuccess = () => resolve((req.result as User) ?? null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function saveUser(username: string, uuid: string): Promise<void> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const req = db
+      .transaction(STORE, "readwrite")
+      .objectStore(STORE)
+      .put({ username, uuid }, KEY);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
