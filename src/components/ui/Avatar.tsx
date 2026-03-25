@@ -1,10 +1,10 @@
-import { getUserColor } from '@/lib/userColors'
+import { getUserColor } from "@/lib/userColors";
 
 interface AvatarProps {
-  name: string
-  colorIndex: number
-  online: boolean
-  role?: string
+  name: string;
+  colorIndex: number;
+  online: boolean;
+  role?: string;
 }
 
 function getInitials(name: string): string {
@@ -12,13 +12,18 @@ function getInitials(name: string): string {
     .trim()
     .split(/\s+/)
     .slice(0, 2)
-    .map(w => w[0]?.toUpperCase() ?? '')
-    .join('')
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("");
 }
 
-export default function Avatar({ name, colorIndex, online, role }: AvatarProps) {
-  const initials = getInitials(name)
-  const bgColor = getUserColor(colorIndex)
+export default function Avatar({
+  name,
+  colorIndex,
+  online,
+  role,
+}: AvatarProps) {
+  const initials = getInitials(name);
+  const bgColor = getUserColor(colorIndex);
 
   return (
     <div
@@ -29,9 +34,9 @@ export default function Avatar({ name, colorIndex, online, role }: AvatarProps) 
     >
       {initials}
       <span
-        className={`absolute bottom-0 right-0 w-2 h-2 rounded-full border border-white ${online ? 'bg-green-500' : 'bg-gray-400'}`}
+        className={`absolute bottom-0 right-0 w-2 h-2 rounded-full border border-white ${online ? "bg-green-500" : "bg-gray-400"}`}
         aria-hidden="true"
       />
     </div>
-  )
+  );
 }
