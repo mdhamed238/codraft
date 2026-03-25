@@ -2,6 +2,7 @@ stages:
   - lint
   - test
   - build
+  - deploy
 
 cache:
   key: ${CI_COMMIT_REF_SLUG}
@@ -29,3 +30,17 @@ build:
   script:
     - npm ci
     - npm run build
+  artifacts:
+    paths:
+      - dist/
+
+deploy:
+  stage: deploy
+  image: alpine:latest
+  only:
+    - develop
+  script:
+    - apk add --no-cache openssh-client
+    - chmod 600 $SSH_PRIVATE_KEY
+    - scp -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no -r dist/* ubuntu@192.168.166.84:/tmp/codraft_dist/
+    - ssh -i $SSH_PRIVATE_KEY -o StrictHostKeyChecking=no ubuntu@192.168.166.84 "sudo cp -r /tmp/codraft_dist/* /var/www/codraft/"
