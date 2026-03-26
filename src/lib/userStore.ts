@@ -40,6 +40,12 @@ export async function saveUser(username: string, uuid: string): Promise<void> {
 }
 
 const FLAG_KEY = "dataWarningShown";
+const DOC_ACCESS_PREFIX = "docAccess:";
+
+export interface DocumentAccess {
+  accessToken: string;
+  accessType: "view" | "edit";
+}
 
 export async function getDataWarningShown(): Promise<boolean> {
   const db = await openDB();
@@ -60,6 +66,35 @@ export async function setDataWarningShown(): Promise<void> {
       .transaction(STORE, "readwrite")
       .objectStore(STORE)
       .put(true, FLAG_KEY);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function getDocumentAccess(
+  docId: string,
+): Promise<DocumentAccess | null> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const req = db
+      .transaction(STORE, "readonly")
+      .objectStore(STORE)
+      .get(`${DOC_ACCESS_PREFIX}${docId}`);
+    req.onsuccess = () => resolve((req.result as DocumentAccess) ?? null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function saveDocumentAccess(
+  docId: string,
+  access: DocumentAccess,
+): Promise<void> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const req = db
+      .transaction(STORE, "readwrite")
+      .objectStore(STORE)
+      .put(access, `${DOC_ACCESS_PREFIX}${docId}`);
     req.onsuccess = () => resolve();
     req.onerror = () => reject(req.error);
   });

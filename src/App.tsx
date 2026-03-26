@@ -1,4 +1,10 @@
-import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
+import {
+  BrowserRouter,
+  Navigate,
+  Routes,
+  Route,
+  useLocation,
+} from "react-router-dom";
 import DashboardPage from "@/pages/DashboardPage";
 import EditorPage from "@/pages/EditorPage";
 import WelcomePage from "@/pages/WelcomePage";
@@ -6,8 +12,19 @@ import { useUser } from "@/hooks/useUser";
 
 function RequireUser({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useUser();
+  const location = useLocation();
   if (isLoading) return null;
-  if (!user) return <Navigate to="/welcome" replace />;
+  if (!user) {
+    return (
+      <Navigate
+        to="/welcome"
+        replace
+        state={{
+          from: `${location.pathname}${location.search}${location.hash}`,
+        }}
+      />
+    );
+  }
   return <>{children}</>;
 }
 
