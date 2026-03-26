@@ -1,11 +1,15 @@
 import { useParams, Link } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EditorView, basicSetup } from "codemirror";
+import { EditorState } from "@codemirror/state";
 import { markdown } from "@codemirror/lang-markdown";
+import { keymap } from "@codemirror/view";
+import { indentWithTab } from "@codemirror/commands";
+import { closeBrackets } from "@codemirror/autocomplete";
 import { yCollab } from "y-codemirror.next";
 import { useYDoc } from "@/hooks/useYDoc";
 import { useUser } from "@/hooks/useUser";
-import { renderMarkdown } from "@/lib/markdown";
+import { renderMarkdown, extractTitle } from "@/lib/markdown";
 import { usePresence } from "@/hooks/usePresence";
 import PresenceBar from "@/components/PresenceBar";
 import { Button, Modal, Toast } from "@/components/ui";
@@ -98,6 +102,7 @@ export default function EditorPage() {
   const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [html, setHtml] = useState("");
+  const [title, setTitle] = useState("CoDraft");
   const { user, isLoading } = useUser();
   const effectiveRoomId = roomId ?? "default";
   const isOwner = useMemo(
@@ -120,6 +125,7 @@ export default function EditorPage() {
   });
   const presence = usePresence(provider);
 
+  // Observe Y.Text → update preview + title
   useEffect(() => {
     if (!effectiveRoomId || isOwner) return;
     if (role !== "editor" && role !== "viewer") return;
@@ -154,18 +160,32 @@ export default function EditorPage() {
 
   useEffect(() => {
     const ytext = ydoc.getText("content");
-    const updateHtml = () => {
-      setHtml(renderMarkdown(ytext.toString()));
+
+    const update = () => {
+      const content = ytext.toString();
+      setHtml(renderMarkdown(content));
+      setTitle(extractTitle(content));
     };
-    ytext.observe(updateHtml);
-    updateHtml();
+
+    ytext.observe(update);
+    update();
+
     return () => {
-      ytext.unobserve(updateHtml);
+      ytext.unobserve(update);
     };
   }, [ydoc]);
 
+  // Update browser tab title
   useEffect(() => {
-    if (!editorRef.current || !provider) return;
+    document.title = title;
+    return () => {
+      document.title = "CoDraft";
+    };
+  }, [title]);
+
+  // Create CodeMirror editor
+  useEffect(() => {
+    if (!editorRef.current || !provider || isLoading) return;
     const ytext = ydoc.getText("content");
     const isReadonly = role === "viewer";
 
@@ -174,8 +194,30 @@ export default function EditorPage() {
       extensions: [
         basicSetup,
         markdown(),
+        keymap.of([indentWithTab]),
+        closeBrackets(),
+        EditorState.languageData.of(() => [
+          {
+            closeBrackets: {
+              brackets: ["(", "[", "{", "'", '"', "*", "_"],
+            },
+          },
+        ]),
         yCollab(ytext, provider.awareness),
         EditorView.editable.of(!isReadonly),
+        EditorView.theme({
+          "&": { height: "100%" },
+          ".cm-scroller": { overflow: "auto" },
+          ".cm-content": {
+            fontFamily: "'JetBrains Mono', monospace",
+            fontSize: "14px",
+            padding: "16px",
+          },
+          ".cm-gutters": {
+            backgroundColor: "transparent",
+            borderRight: "none",
+          },
+        }),
       ],
     });
 
@@ -183,7 +225,7 @@ export default function EditorPage() {
     return () => {
       view.destroy();
     };
-  }, [ydoc, provider, role]);
+  }, [ydoc, provider, role, isLoading]);
 
   if (isLoading) {
     return (
@@ -194,35 +236,53 @@ export default function EditorPage() {
   }
 
   return (
-    <div className="flex h-screen flex-col">
-      <header className="flex items-center gap-4 border-b border-gray-200 bg-white px-4 py-2">
-        <Link to="/" className="text-sm text-blue-600 hover:underline">
-          ← Dashboard
-        </Link>
-        <span className="text-sm text-gray-400">
-          Room : <code className="rounded bg-gray-100 px-1">{roomId}</code>
-        </span>
-        <span className="text-xs text-gray-400">Rôle : {role}</span>
-        {!isSynced && <span className="text-xs text-amber-500">Synchro…</span>}
-        {isOwner && (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setShareModalOpen(true)}
+    <div className="flex h-screen flex-col bg-white">
+      {/* Header */}
+      <header className="flex items-center justify-between border-b border-gray-200 bg-white px-4 py-2">
+        <div className="flex min-w-0 items-center gap-4">
+          <Link
+            to="/"
+            className="shrink-0 rounded-md px-2 py-1 text-sm text-gray-600 hover:bg-gray-100"
           >
-            Partager
-          </Button>
-        )}
-        <PresenceBar users={presence} currentRole={role} />
+            ← Dashboard
+          </Link>
+          <h1 className="truncate text-sm font-medium text-gray-800">
+            {title}
+          </h1>
+          {role === "viewer" && (
+            <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-700">
+              Lecture seule
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          {!isSynced && (
+            <span className="text-xs text-amber-500">Synchro…</span>
+          )}
+          {isOwner && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setShareModalOpen(true)}
+            >
+              Partager
+            </Button>
+          )}
+          <PresenceBar users={presence} currentRole={role} />
+        </div>
       </header>
 
+      {/* Double panel */}
       <div className="flex flex-1 overflow-hidden">
+        {/* Left — CodeMirror source */}
         <div
           ref={editorRef}
-          className="w-1/2 overflow-auto border-r border-gray-200"
+          className="w-1/2 overflow-hidden border-r border-gray-200"
         />
+
+        {/* Right — Rendered preview */}
         <div
-          className="prose w-1/2 overflow-auto p-6"
+          className="prose prose-sm max-w-none w-1/2 overflow-auto p-6"
           dangerouslySetInnerHTML={{ __html: html }}
         />
       </div>
