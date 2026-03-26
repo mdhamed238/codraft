@@ -10,6 +10,7 @@ interface Doc {
   title: string;
   updatedAt: number;
   role: "owner" | "editor" | "viewer";
+  isOwner?: boolean;
 }
 
 const STORE_KEY = "codraft-docs";
@@ -45,6 +46,7 @@ export default function DashboardPage() {
   const [newTitle, setNewTitle] = useState("");
   const [showBanner, setShowBanner] = useState(false);
   const [warningAlreadyShown, setWarningAlreadyShown] = useState(false);
+  const [docToDelete, setDocToDelete] = useState<Doc | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -66,6 +68,7 @@ export default function DashboardPage() {
       title,
       updatedAt: Date.now(),
       role: "owner",
+      isOwner: true,
     };
     const updated = [doc, ...docs];
     saveDocs(updated);
@@ -80,6 +83,21 @@ export default function DashboardPage() {
     const updated = docs.filter((d) => d.id !== id);
     saveDocs(updated);
     setDocs(updated);
+  }
+
+  function isOwnerDoc(doc: Doc): boolean {
+    return doc.isOwner ?? doc.role === "owner";
+  }
+
+  function handleConfirmOwnerDelete(): void {
+    if (!docToDelete) return;
+
+    handleDelete(docToDelete.id);
+    setDocToDelete(null);
+  }
+
+  function handleQuit(id: string) {
+    handleDelete(id);
   }
 
   function closeModal() {
@@ -129,16 +147,27 @@ export default function DashboardPage() {
                 </p>
                 <div className="flex items-center justify-between mt-auto">
                   <Badge role={doc.role} />
-                  {doc.role === "owner" && (
+                  {isOwnerDoc(doc) ? (
                     <Button
                       variant="danger"
                       size="sm"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleDelete(doc.id);
+                        setDocToDelete(doc);
                       }}
                     >
                       Supprimer
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleQuit(doc.id);
+                      }}
+                    >
+                      Quitter
                     </Button>
                   )}
                 </div>
@@ -201,6 +230,26 @@ export default function DashboardPage() {
             className="w-full rounded-lg border border-border px-4 py-2.5 text-sm outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
           />
         </div>
+      </Modal>
+
+      <Modal
+        open={docToDelete !== null}
+        onClose={() => setDocToDelete(null)}
+        title="Supprimer le document ?"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDocToDelete(null)}>
+              Annuler
+            </Button>
+            <Button variant="danger" onClick={handleConfirmOwnerDelete}>
+              Supprimer
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-gray-600">
+          Cette action supprimera le document de votre tableau de bord.
+        </p>
       </Modal>
     </div>
   );
