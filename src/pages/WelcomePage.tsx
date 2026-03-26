@@ -1,17 +1,19 @@
 import { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui";
 import { useUser } from "@/hooks/useUser";
 
 export default function WelcomePage() {
   const { user, isLoading, saveUser } = useUser();
   const navigate = useNavigate();
+  const location = useLocation();
   const [username, setUsername] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const redirectTo = (location.state as { from?: string } | null)?.from ?? "/";
 
   if (isLoading) return null;
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={redirectTo} replace />;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -23,7 +25,7 @@ export default function WelcomePage() {
     setError("");
     setSubmitting(true);
     await saveUser(trimmed);
-    navigate("/");
+    navigate(redirectTo, { replace: true });
   }
 
   return (
