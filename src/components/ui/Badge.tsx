@@ -1,16 +1,16 @@
-type BadgeRole = "owner" | "editor" | "viewer";
+import type { Role } from "@/types";
 
 interface BadgeProps {
-  role: BadgeRole;
+  role: Role;
 }
 
-const labels: Record<BadgeRole, string> = {
+const labels: Record<Role, string> = {
   owner: "Propriétaire",
   editor: "Éditeur",
   viewer: "Lecteur",
 };
 
-const colorClasses: Record<BadgeRole, string> = {
+const colorClasses: Record<Role, string> = {
   owner: "bg-accent-50 text-accent-600",
   editor: "bg-green-50 text-green-700",
   viewer: "bg-surface-1 text-gray-600",
