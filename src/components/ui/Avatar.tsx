@@ -2,9 +2,11 @@ import { getUserColor } from "@/lib/userColors";
 
 interface AvatarProps {
   name: string;
-  colorIndex: number;
   online: boolean;
   role?: string;
+  color?: string;
+  colorIndex?: number;
+  dimmed?: boolean;
 }
 
 function getInitials(name: string): string {
@@ -18,17 +20,24 @@ function getInitials(name: string): string {
 
 export default function Avatar({
   name,
-  colorIndex,
   online,
   role,
+  color,
+  colorIndex,
+  dimmed,
 }: AvatarProps) {
   const initials = getInitials(name);
-  const bgColor = getUserColor(colorIndex);
+  const bgColor =
+    color ?? getUserColor(typeof colorIndex === "number" ? colorIndex : 0);
 
   return (
     <div
-      className="relative inline-flex w-8 h-8 rounded-full items-center justify-center text-xs font-medium text-white select-none shrink-0"
-      style={{ backgroundColor: bgColor }}
+      className="relative inline-flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-full text-xs font-medium text-white"
+      style={{
+        backgroundColor: dimmed ? "#9CA3AF" : bgColor,
+        filter: dimmed ? "grayscale(1)" : undefined,
+        opacity: dimmed ? 0.6 : 1,
+      }}
       aria-label={role ? `${name} — ${role}` : name}
       title={name}
     >

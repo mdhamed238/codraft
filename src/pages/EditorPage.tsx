@@ -6,6 +6,8 @@ import { yCollab } from "y-codemirror.next";
 import { useYDoc } from "@/hooks/useYDoc";
 import { useUser } from "@/hooks/useUser";
 import { renderMarkdown } from "@/lib/markdown";
+import { usePresence } from "@/hooks/usePresence";
+import PresenceBar from "@/components/PresenceBar";
 
 export default function EditorPage() {
   const { roomId } = useParams<{ roomId: string }>();
@@ -16,16 +18,14 @@ export default function EditorPage() {
 
   // TODO (UI-8): isOwner et peerToken seront déterminés par
   // les métadonnées IndexedDB et le token dans l'URL (#room=...&token=...)
-  const { ydoc, provider, isSynced, role, peers } = useYDoc(
-    roomId ?? "default",
-    {
-      isOwner: true,
-      userName: user?.username ?? "",
-      userUUID: user?.uuid ?? "",
-      accessToken: null,
-      accessType: "edit",
-    },
-  );
+  const { ydoc, provider, isSynced, role } = useYDoc(roomId ?? "default", {
+    isOwner: true,
+    userName: user?.username ?? "",
+    userUUID: user?.uuid ?? "",
+    accessToken: null,
+    accessType: "edit",
+  });
+  const presence = usePresence(provider);
 
   useEffect(() => {
     const ytext = ydoc.getText("content");
@@ -78,10 +78,8 @@ export default function EditorPage() {
           Room : <code className="rounded bg-gray-100 px-1">{roomId}</code>
         </span>
         <span className="text-xs text-gray-400">Rôle : {role}</span>
-        <span className="text-xs text-gray-400">
-          {peers.length + 1} personne{peers.length > 0 ? "s" : ""} ici
-        </span>
         {!isSynced && <span className="text-xs text-amber-500">Synchro…</span>}
+        <PresenceBar users={presence} currentRole={role} />
       </header>
 
       <div className="flex flex-1 overflow-hidden">
