@@ -4,6 +4,7 @@ import { Plus, FileText } from "lucide-react";
 import { Button, Badge, Banner, Modal } from "@/components/ui";
 import { useUser } from "@/hooks/useUser";
 import { getDataWarningShown, setDataWarningShown } from "@/lib/userStore";
+import { deleteDocument } from "@/lib/yjs";
 
 interface Doc {
   id: string;
@@ -98,9 +99,10 @@ export default function DashboardPage() {
 
   function handleConfirmOwnerDelete(): void {
     if (!docToDelete) return;
-
-    handleDelete(docToDelete.id);
+    const id = docToDelete.id;
+    handleDelete(id);
     setDocToDelete(null);
+    void deleteDocument(id);
   }
 
   function handleQuit(id: string) {

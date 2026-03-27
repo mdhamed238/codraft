@@ -114,3 +114,23 @@ export function isDocumentDeleted(doc: Y.Doc): boolean {
 export function markDocumentDeleted(doc: Y.Doc): void {
   getMeta(doc).set("deleted", true);
 }
+
+export async function deleteDocument(roomId: string): Promise<void> {
+  const doc = createYDoc();
+  const persistence = createIndexedDBProvider(doc, roomId);
+  try {
+    await persistence.whenSynced;
+    markDocumentDeleted(doc);
+    const webrtc = createWebRTCProvider(doc, roomId);
+    await new Promise<void>((resolve) => setTimeout(resolve, 400));
+    webrtc.destroy();
+  } finally {
+    persistence.destroy();
+    doc.destroy();
+  }
+  await new Promise<void>((resolve, reject) => {
+    const req = indexedDB.deleteDatabase(roomId);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
