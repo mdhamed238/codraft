@@ -11,13 +11,15 @@ interface Doc {
   updatedAt: number;
   role: "owner" | "editor" | "viewer";
   isOwner?: boolean;
+  participants?: string[];
 }
 
 const STORE_KEY = "codraft-docs";
 
 function getDocs(): Doc[] {
   try {
-    return JSON.parse(localStorage.getItem(STORE_KEY) ?? "[]") as Doc[];
+    const raw = JSON.parse(localStorage.getItem(STORE_KEY) ?? "[]") as Doc[];
+    return raw.sort((a, b) => b.updatedAt - a.updatedAt);
   } catch {
     return [];
   }
@@ -46,6 +48,7 @@ export default function DashboardPage() {
   const [newTitle, setNewTitle] = useState("");
   const [showBanner, setShowBanner] = useState(false);
   const [warningAlreadyShown, setWarningAlreadyShown] = useState(false);
+  const [pendingNavigate, setPendingNavigate] = useState<string | null>(null);
   const [docToDelete, setDocToDelete] = useState<Doc | null>(null);
 
   useEffect(() => {
@@ -75,8 +78,12 @@ export default function DashboardPage() {
     setDocs(updated);
     setModalOpen(false);
     setNewTitle("");
-    if (!warningAlreadyShown) setShowBanner(true);
-    navigate(`/doc/${doc.id}`);
+    if (!warningAlreadyShown) {
+      setPendingNavigate(`/doc/${doc.id}`);
+      setShowBanner(true);
+    } else {
+      navigate(`/doc/${doc.id}`);
+    }
   }
 
   function handleDelete(id: string) {
@@ -145,6 +152,24 @@ export default function DashboardPage() {
                 <p className="text-xs text-gray-400">
                   {timeAgo(doc.updatedAt)}
                 </p>
+                {doc.participants && doc.participants.length > 0 && (
+                  <div className="flex items-center gap-1">
+                    {doc.participants.slice(0, 3).map((name) => (
+                      <span
+                        key={name}
+                        className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-[10px] font-medium text-gray-600"
+                        title={name}
+                      >
+                        {name[0]?.toUpperCase()}
+                      </span>
+                    ))}
+                    {doc.participants.length > 3 && (
+                      <span className="text-xs text-gray-400">
+                        +{doc.participants.length - 3}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="flex items-center justify-between mt-auto">
                   <Badge role={doc.role} />
                   {isOwnerDoc(doc) ? (
@@ -192,7 +217,12 @@ export default function DashboardPage() {
             message="Vos documents vivent dans ce navigateur. Ne videz pas les données du site."
             onDismiss={() => {
               setShowBanner(false);
+              setWarningAlreadyShown(true);
               void setDataWarningShown();
+              if (pendingNavigate) {
+                navigate(pendingNavigate);
+                setPendingNavigate(null);
+              }
             }}
           />
         )}
