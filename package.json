@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "signaling": "node node_modules/y-webrtc/bin/server.js",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test": "vitest run",

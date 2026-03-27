@@ -27,6 +27,7 @@ interface StoredDoc {
   updatedAt: number;
   role: "owner" | "editor" | "viewer";
   isOwner?: boolean;
+  participants?: string[];
 }
 
 function parsePeerTokenFromHash(): string | null {
@@ -157,6 +158,39 @@ export default function EditorPage() {
     if (!shareState) return "";
     return `${window.location.origin}${window.location.pathname}#room=${effectiveRoomId}&token=${shareState.accessToken}`;
   }, [effectiveRoomId, shareState]);
+
+  // Persist H1 title back to localStorage so the dashboard card stays in sync
+  useEffect(() => {
+    if (!effectiveRoomId || title === "CoDraft") return;
+    const docs = getStoredDocs();
+    const idx = docs.findIndex((d) => d.id === effectiveRoomId);
+    if (idx === -1) return;
+    if (docs[idx].title === title) return;
+    saveStoredDocs(
+      docs.map((d, i) =>
+        i === idx ? { ...d, title, updatedAt: Date.now() } : d,
+      ),
+    );
+  }, [title, effectiveRoomId]);
+
+  // Accumulate known participants in localStorage for the dashboard card
+  useEffect(() => {
+    if (!effectiveRoomId || presence.length === 0) return;
+    const names = presence.map((p) => p.user.name);
+    const docs = getStoredDocs();
+    const idx = docs.findIndex((d) => d.id === effectiveRoomId);
+    if (idx === -1) return;
+    const existing = docs[idx].participants ?? [];
+    const merged = Array.from(new Set([...existing, ...names]));
+    if (
+      merged.length === existing.length &&
+      merged.every((n) => existing.includes(n))
+    )
+      return;
+    saveStoredDocs(
+      docs.map((d, i) => (i === idx ? { ...d, participants: merged } : d)),
+    );
+  }, [presence, effectiveRoomId]);
 
   useEffect(() => {
     const ytext = ydoc.getText("content");

@@ -5,7 +5,7 @@ import { getUserColor } from "@/lib/userColors";
 import type { Role, UserAwareness, OwnerAwareness } from "@/types";
 
 const SIGNALING_SERVERS = [
-  import.meta.env.VITE_SIGNALING_URL || "wss://signaling.yjs.dev",
+  import.meta.env.VITE_SIGNALING_URL || "ws://localhost:4444",
 ];
 
 export function createYDoc(): Y.Doc {

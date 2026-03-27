@@ -106,7 +106,19 @@ export function usePresence(provider: WebrtcProvider | null): PresenceUser[] {
   }, [provider]);
 
   return useMemo(() => {
-    const list = Array.from(presenceMap.values());
+    // Deduplicate by uuid: same user in multiple tabs counts once.
+    // Prefer "online" over "disconnected" when both exist.
+    const byUuid = new Map<string, PresenceUser>();
+    for (const entry of presenceMap.values()) {
+      const existing = byUuid.get(entry.user.uuid);
+      if (
+        !existing ||
+        (entry.status === "online" && existing.status === "disconnected")
+      ) {
+        byUuid.set(entry.user.uuid, entry);
+      }
+    }
+    const list = Array.from(byUuid.values());
     list.sort((a, b) => a.user.name.localeCompare(b.user.name, "fr"));
     return list;
   }, [presenceMap]);
