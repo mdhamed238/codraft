@@ -1,4 +1,4 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EditorView, basicSetup } from "codemirror";
 import { EditorState } from "@codemirror/state";
@@ -18,6 +18,7 @@ import {
   saveDocumentAccess,
   type DocumentAccess,
 } from "@/lib/userStore";
+import { isDocumentDeleted } from "@/lib/yjs";
 
 const DOCS_STORE_KEY = "codraft-docs";
 
@@ -100,6 +101,7 @@ function upsertSharedDoc(roomId: string, role: "editor" | "viewer"): void {
 
 export default function EditorPage() {
   const { roomId } = useParams<{ roomId: string }>();
+  const navigate = useNavigate();
   const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [html, setHtml] = useState("");
@@ -132,6 +134,17 @@ export default function EditorPage() {
     if (role !== "editor" && role !== "viewer") return;
     upsertSharedDoc(effectiveRoomId, role);
   }, [effectiveRoomId, isOwner, role]);
+
+  // Redirect non-owners when the owner deletes the document
+  useEffect(() => {
+    if (isOwner) return;
+    const meta = ydoc.getMap("meta");
+    const handler = () => {
+      if (isDocumentDeleted(ydoc)) navigate("/");
+    };
+    meta.observe(handler);
+    return () => meta.unobserve(handler);
+  }, [ydoc, isOwner, navigate]);
 
   useEffect(() => {
     if (!isOwner) return;
