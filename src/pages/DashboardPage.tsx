@@ -3,8 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { Plus, FileText } from "lucide-react";
 import { Button, Badge, Banner, Modal } from "@/components/ui";
 import { useUser } from "@/hooks/useUser";
-import { getDataWarningShown, setDataWarningShown } from "@/lib/userStore";
-import { deleteDocument } from "@/lib/yjs";
+import {
+  getDataWarningShown,
+  setDataWarningShown,
+  deleteDocumentAccess,
+} from "@/lib/userStore";
+import { deleteDocument, purgeLocalDocument } from "@/lib/yjs";
 
 interface Doc {
   id: string;
@@ -103,10 +107,13 @@ export default function DashboardPage() {
     handleDelete(id);
     setDocToDelete(null);
     void deleteDocument(id);
+    void deleteDocumentAccess(id);
   }
 
   function handleQuit(id: string) {
     handleDelete(id);
+    void purgeLocalDocument(id);
+    void deleteDocumentAccess(id);
   }
 
   function closeModal() {

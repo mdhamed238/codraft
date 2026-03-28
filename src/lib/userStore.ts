@@ -85,6 +85,18 @@ export async function getDocumentAccess(
   });
 }
 
+export async function deleteDocumentAccess(docId: string): Promise<void> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const req = db
+      .transaction(STORE, "readwrite")
+      .objectStore(STORE)
+      .delete(`${DOC_ACCESS_PREFIX}${docId}`);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
 export async function saveDocumentAccess(
   docId: string,
   access: DocumentAccess,
