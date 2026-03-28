@@ -1,4 +1,4 @@
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EditorView, basicSetup } from "codemirror";
 import { EditorState } from "@codemirror/state";
@@ -407,33 +407,23 @@ export default function EditorPage() {
   return (
     <div className="flex h-screen flex-col bg-white">
       {/* Header */}
-      <header className="flex items-center justify-between border-b border-gray-200 bg-white px-4 py-2">
+      <header className="flex items-center justify-between bg-brand-900 px-4 py-2">
         <div className="flex min-w-0 items-center gap-4">
-          <Link
-            to="/"
-            className="shrink-0 rounded-md px-2 py-1 text-sm text-gray-600 hover:bg-gray-100"
-          >
-            ← Dashboard
-          </Link>
-          <h1 className="truncate text-sm font-medium text-gray-800">
+          <h1 className="truncate text-[17px] font-medium text-white">
             {title}
           </h1>
           {role === "viewer" && (
-            <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-700">
+            <span className="rounded bg-white/10 px-2 py-0.5 text-[13px] text-white/70">
               Lecture seule
             </span>
           )}
         </div>
         <div className="flex items-center gap-3">
           {!isSynced && (
-            <span className="text-xs text-amber-500">Synchro…</span>
+            <span className="text-[13px] text-amber-300">Synchro…</span>
           )}
           {isOwner && (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setShareModalOpen(true)}
-            >
+            <Button size="sm" onClick={() => setShareModalOpen(true)}>
               Partager
             </Button>
           )}
@@ -446,23 +436,10 @@ export default function EditorPage() {
               Supprimer
             </Button>
           )}
-          {role !== "viewer" && selection && (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                setCommentSelection(selection);
-                setCommentModalOpen(true);
-              }}
-            >
-              <MessageSquare size={14} />
-              Commenter
-            </Button>
-          )}
           <button
             type="button"
             onClick={() => setCommentPanelOpen((v) => !v)}
-            className="relative rounded-md px-2 py-1 text-sm text-gray-600 hover:bg-gray-100"
+            className="relative rounded-lg px-2 py-1 text-base text-white/70 hover:bg-white/10"
           >
             <MessageSquare size={16} />
             {comments.filter((c) => !c.isResolved).length > 0 && (
@@ -479,7 +456,7 @@ export default function EditorPage() {
       {!isOnline && (
         <Banner
           variant="offline"
-          message="Vous êtes hors ligne — les modifications sont sauvegardées localement."
+          message="Vous êtes hors-ligne — affichage de la copie locale"
         />
       )}
 
@@ -487,7 +464,15 @@ export default function EditorPage() {
       {deletedByOwner && (
         <Banner
           variant="deleted"
-          message="Ce document a été supprimé par le propriétaire. Redirection…"
+          message="Ce document a été supprimé par son propriétaire."
+        />
+      )}
+
+      {/* Synced banner */}
+      {isOnline && isSynced && !deletedByOwner && (
+        <Banner
+          variant="synced"
+          message="Synchronisé — toutes les modifications sont sauvegardées."
         />
       )}
 
@@ -507,7 +492,7 @@ export default function EditorPage() {
         (isKnownDoc(effectiveRoomId) ? (
           <Banner
             variant="unavailable"
-            message="En attente du propriétaire du document…"
+            message="Document indisponible. En attente du propriétaire..."
           />
         ) : (
           <Banner
@@ -521,22 +506,53 @@ export default function EditorPage() {
         <div className="flex flex-1 overflow-hidden">
           {/* Left — CodeMirror source */}
           <div
-            ref={editorRef}
-            className={`overflow-hidden border-r border-gray-200 ${commentPanelOpen ? "w-1/3" : "w-1/2"}`}
-          />
+            className={`relative flex flex-col overflow-hidden ${commentPanelOpen ? "w-1/3" : "w-1/2"}`}
+          >
+            <div className="shrink-0 border-b border-border px-4 py-1.5">
+              <span className="text-[13px] text-[#a0a0a0]">
+                Markdown (source)
+              </span>
+            </div>
+            <div ref={editorRef} className="flex-1 overflow-hidden" />
+            {/* Floating comment bubble on selection */}
+            {role !== "viewer" && selection && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCommentSelection(selection);
+                  setCommentModalOpen(true);
+                }}
+                className="absolute right-4 top-16 z-10 rounded-lg bg-brand-900 px-4 py-2.5 text-[13px] text-white shadow-lg hover:bg-brand-950"
+              >
+                + Ajouter un commentaire
+              </button>
+            )}
+          </div>
+
+          {/* Divider */}
+          <div className="w-[5px] shrink-0 bg-border" />
 
           {/* Center — Rendered preview */}
           <div
-            className={`prose prose-sm max-w-none overflow-auto p-6 ${commentPanelOpen ? "w-1/3" : "w-1/2"}`}
-            dangerouslySetInnerHTML={{ __html: html }}
-          />
+            className={`flex flex-col overflow-hidden ${commentPanelOpen ? "w-1/3" : "w-1/2"}`}
+          >
+            <div className="shrink-0 border-b border-border px-4 py-1.5">
+              <span className="text-[13px] text-[#a0a0a0]">
+                Rendu (preview)
+              </span>
+            </div>
+            <div
+              className="prose prose-sm max-w-none flex-1 overflow-auto p-6"
+              dangerouslySetInnerHTML={{ __html: html }}
+            />
+          </div>
 
           {/* Right — Comment panel */}
           {commentPanelOpen && (
-            <div className="w-1/3 overflow-hidden border-l border-gray-200">
-              <div className="flex items-center justify-between border-b border-gray-200 px-3 py-2">
-                <span className="text-xs font-medium text-gray-600">
-                  Commentaires ({comments.length})
+            <div className="w-1/3 overflow-hidden border-l border-border">
+              <div className="flex items-center justify-between border-b border-border px-3 py-2">
+                <span className="text-[15px] font-medium text-gray-900">
+                  Commentaires
                 </span>
               </div>
               <CommentPanel
@@ -551,8 +567,14 @@ export default function EditorPage() {
           )}
         </div>
       ) : (
-        <div className="flex flex-1 items-center justify-center text-gray-400">
-          {tokenStatus === "pending" && "Connexion en cours…"}
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 bg-surface-0">
+          <h2 className="text-[22px] text-[#c0c0c0]">Document indisponible</h2>
+          <p className="text-[15px] text-[#d0d0d0]">
+            Il apparaîtra dès que le propriétaire se reconnectera.
+          </p>
+          <span className="rounded-lg border border-accent-500 bg-accent-50 px-6 py-2 text-[13px] text-accent-500">
+            En attente...
+          </span>
         </div>
       )}
 
@@ -560,53 +582,10 @@ export default function EditorPage() {
         open={isOwner && shareModalOpen}
         onClose={() => setShareModalOpen(false)}
         title="Partager le document"
-        footer={
-          <>
-            <Button
-              variant="secondary"
-              onClick={() => setShareModalOpen(false)}
-            >
-              Fermer
-            </Button>
-            <Button
-              loading={copyLoading}
-              disabled={!shareState}
-              onClick={async () => {
-                if (!shareState) return;
-                try {
-                  setCopyLoading(true);
-                  await navigator.clipboard.writeText(shareLink);
-                  setToastMessage("Lien copié");
-                } finally {
-                  setCopyLoading(false);
-                }
-              }}
-            >
-              Copier le lien
-            </Button>
-          </>
-        }
       >
         <div className="flex flex-col gap-4">
+          <p className="text-base text-gray-500">Accès au lien</p>
           <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant={
-                shareState?.accessType === "view" ? "primary" : "secondary"
-              }
-              disabled={!shareState}
-              onClick={() => {
-                if (!shareState) return;
-                const next: DocumentAccess = {
-                  ...shareState,
-                  accessType: "view",
-                };
-                setShareState(next);
-                void saveDocumentAccess(effectiveRoomId, next);
-              }}
-            >
-              Lecteur
-            </Button>
             <Button
               size="sm"
               variant={
@@ -625,29 +604,69 @@ export default function EditorPage() {
             >
               Éditeur
             </Button>
+            <Button
+              size="sm"
+              variant={
+                shareState?.accessType === "view" ? "primary" : "secondary"
+              }
+              disabled={!shareState}
+              onClick={() => {
+                if (!shareState) return;
+                const next: DocumentAccess = {
+                  ...shareState,
+                  accessType: "view",
+                };
+                setShareState(next);
+                void saveDocumentAccess(effectiveRoomId, next);
+              }}
+            >
+              Lecteur
+            </Button>
           </div>
 
-          <div className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 break-all">
-            {shareState ? shareLink : "Chargement du lien…"}
+          <div className="flex items-center gap-2">
+            <div className="flex-1 rounded-lg border border-border bg-surface-0 px-4 py-2 text-sm text-gray-600 break-all">
+              {shareState ? shareLink : "Chargement du lien…"}
+            </div>
+            <Button
+              size="sm"
+              loading={copyLoading}
+              disabled={!shareState}
+              onClick={async () => {
+                if (!shareState) return;
+                try {
+                  setCopyLoading(true);
+                  await navigator.clipboard.writeText(shareLink);
+                  setToastMessage("Lien copié");
+                } finally {
+                  setCopyLoading(false);
+                }
+              }}
+            >
+              Copier
+            </Button>
           </div>
 
-          <Button
-            variant="danger"
-            size="sm"
-            disabled={!shareState}
-            onClick={() => {
-              if (!shareState) return;
-              const next: DocumentAccess = {
-                ...shareState,
-                accessToken: crypto.randomUUID(),
-              };
-              setShareState(next);
-              void saveDocumentAccess(effectiveRoomId, next);
-              setToastMessage("Lien révoqué, nouveau token généré");
-            }}
-          >
-            Révoquer
-          </Button>
+          <div className="flex items-center justify-between">
+            <Button
+              variant="danger-ghost"
+              size="sm"
+              disabled={!shareState}
+              onClick={() => {
+                if (!shareState) return;
+                const next: DocumentAccess = {
+                  ...shareState,
+                  accessToken: crypto.randomUUID(),
+                };
+                setShareState(next);
+                void saveDocumentAccess(effectiveRoomId, next);
+                setToastMessage("Lien révoqué, nouveau token généré");
+              }}
+            >
+              Révoquer le lien
+            </Button>
+            <Button onClick={() => setShareModalOpen(false)}>Fermer</Button>
+          </div>
         </div>
       </Modal>
 
@@ -655,6 +674,7 @@ export default function EditorPage() {
         open={isOwner && deleteModalOpen}
         onClose={() => setDeleteModalOpen(false)}
         title="Supprimer le document ?"
+        titleClassName="text-danger"
         footer={
           <>
             <Button
@@ -669,9 +689,10 @@ export default function EditorPage() {
           </>
         }
       >
-        <p className="text-sm text-gray-600">
-          Cette action supprimera le document pour vous et tous les
-          collaborateurs.
+        <p className="text-base text-gray-900">
+          Cette action est irréversible.
+          <br />
+          Le document sera supprimé pour tous les utilisateurs connectés.
         </p>
       </Modal>
 
@@ -716,7 +737,7 @@ export default function EditorPage() {
       >
         <div className="flex flex-col gap-3">
           {commentSelection && (
-            <p className="text-xs text-gray-400">
+            <p className="text-sm text-[#a0a0a0]">
               Sélection : caractères {commentSelection.from}–
               {commentSelection.to}
             </p>
@@ -727,7 +748,7 @@ export default function EditorPage() {
             placeholder="Votre commentaire…"
             rows={3}
             autoFocus
-            className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+            className="w-full rounded-lg border border-border px-4 py-2.5 text-base outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
           />
         </div>
       </Modal>

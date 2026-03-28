@@ -6,6 +6,7 @@ interface ModalProps {
   open: boolean;
   onClose: () => void;
   title: string;
+  titleClassName?: string;
   children: ReactNode;
   footer?: ReactNode;
 }
@@ -14,6 +15,7 @@ export default function Modal({
   open,
   onClose,
   title,
+  titleClassName,
   children,
   footer,
 }: ModalProps) {
@@ -50,13 +52,16 @@ export default function Modal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-          <h2 id="modal-title" className="text-sm font-medium text-gray-900">
+          <h2
+            id="modal-title"
+            className={`text-[17px] font-medium ${titleClassName ?? "text-gray-900"}`}
+          >
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-md text-gray-500 hover:text-gray-900 hover:bg-surface-1 transition-colors"
+            className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-surface-1 transition-colors"
             aria-label="Fermer"
           >
             <X size={16} />
