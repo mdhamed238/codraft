@@ -1,3 +1,13 @@
 @import "tailwindcss";
 @config "../tailwind.config.ts";
 @import "./globals.css";
+
+/* Remote cursors: always show username label (not just on hover) */
+.cm-ySelectionInfo {
+  opacity: 1 !important;
+}
+
+/* Softer remote selection highlight */
+.cm-ySelection {
+  opacity: 0.3;
+}
