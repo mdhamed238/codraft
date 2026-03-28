@@ -1,7 +1,7 @@
 import * as Y from "yjs";
 import { WebrtcProvider } from "y-webrtc";
 import { IndexeddbPersistence } from "y-indexeddb";
-import { getUserColor } from "@/lib/userColors";
+import { getUserColor, getUserColorHex } from "@/lib/userColors";
 import type {
   Role,
   UserAwareness,
@@ -45,12 +45,20 @@ export function createIndexedDBProvider(
   return new IndexeddbPersistence(roomId, doc);
 }
 
-function colorFromUUID(uuid: string): string {
+function hashUUID(uuid: string): number {
   let hash = 0;
   for (let i = 0; i < uuid.length; i++) {
     hash = (hash * 31 + uuid.charCodeAt(i)) | 0;
   }
-  return getUserColor(Math.abs(hash));
+  return Math.abs(hash);
+}
+
+function colorFromUUID(uuid: string): string {
+  return getUserColor(hashUUID(uuid));
+}
+
+function hexColorFromUUID(uuid: string): string {
+  return getUserColorHex(hashUUID(uuid));
 }
 
 export function setOwnerAwareness(
@@ -59,15 +67,18 @@ export function setOwnerAwareness(
   accessToken: string | null,
   accessType: "view" | "edit",
 ): void {
-  const state: OwnerAwareness = {
+  const hexColor = hexColorFromUUID(user.uuid);
+  const existing = provider.awareness.getLocalState() ?? {};
+  provider.awareness.setLocalState({
+    ...existing,
     name: user.name,
     uuid: user.uuid,
     color: colorFromUUID(user.uuid),
     role: "owner",
     accessToken,
     accessType,
-  };
-  provider.awareness.setLocalState(state);
+    user: { name: user.name, color: hexColor, colorLight: hexColor + "33" },
+  });
 }
 
 export function setPeerAwareness(
@@ -75,13 +86,16 @@ export function setPeerAwareness(
   user: { name: string; uuid: string },
   role: Role,
 ): void {
-  const state: UserAwareness = {
+  const hexColor = hexColorFromUUID(user.uuid);
+  const existing = provider.awareness.getLocalState() ?? {};
+  provider.awareness.setLocalState({
+    ...existing,
     name: user.name,
     uuid: user.uuid,
     color: colorFromUUID(user.uuid),
     role,
-  };
-  provider.awareness.setLocalState(state);
+    user: { name: user.name, color: hexColor, colorLight: hexColor + "33" },
+  });
 }
 
 export function resolveRole(

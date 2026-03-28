@@ -309,6 +309,20 @@ export default function EditorPage() {
     };
   }, [title]);
 
+  // Suppress cursor broadcast for viewers
+  useEffect(() => {
+    if (role !== "viewer" || !provider) return;
+    const aw = provider.awareness;
+    const suppressCursor = () => {
+      if (aw.getLocalState()?.cursor != null) {
+        aw.setLocalStateField("cursor", null);
+      }
+    };
+    suppressCursor();
+    aw.on("change", suppressCursor);
+    return () => aw.off("change", suppressCursor);
+  }, [role, provider]);
+
   // Create CodeMirror editor
   useEffect(() => {
     if (!editorRef.current || !provider || isLoading) return;
