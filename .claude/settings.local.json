@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -r COLLAB /c/Users/Moham/OneDrive/Desktop/M2/S2/WTR/codraft --include=*.md --include=*.ts --include=*.tsx)",
+      "Bash(npx tsc:*)",
+      "Bash(npm run:*)",
+      "Bash(npx prettier:*)"
+    ]
+  }
+}

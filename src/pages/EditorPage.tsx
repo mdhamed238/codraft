@@ -13,6 +13,9 @@ import { renderMarkdown, extractTitle } from "@/lib/markdown";
 import { usePresence } from "@/hooks/usePresence";
 import PresenceBar from "@/components/PresenceBar";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { useComments } from "@/hooks/useComments";
+import CommentPanel from "@/components/CommentPanel";
+import { MessageSquare } from "lucide-react";
 import { Button, Modal, Toast, Banner } from "@/components/ui";
 import {
   getDocumentAccess,
@@ -148,6 +151,19 @@ export default function EditorPage() {
     },
   );
   const presence = usePresence(provider);
+  const { comments, addComment, deleteComment, toggleResolved } =
+    useComments(ydoc);
+  const [commentPanelOpen, setCommentPanelOpen] = useState(false);
+  const [commentModalOpen, setCommentModalOpen] = useState(false);
+  const [commentText, setCommentText] = useState("");
+  const [selection, setSelection] = useState<{
+    from: number;
+    to: number;
+  } | null>(null);
+  const [commentSelection, setCommentSelection] = useState<{
+    from: number;
+    to: number;
+  } | null>(null);
 
   // Load saved peer token from IndexedDB for returning peers (no hash in URL)
   useEffect(() => {
@@ -345,6 +361,16 @@ export default function EditorPage() {
         ]),
         yCollab(ytext, provider.awareness),
         EditorView.editable.of(!isReadonly),
+        EditorView.updateListener.of((update) => {
+          if (update.selectionSet) {
+            const sel = update.state.selection.main;
+            if (sel.from !== sel.to) {
+              setSelection({ from: sel.from, to: sel.to });
+            } else {
+              setSelection(null);
+            }
+          }
+        }),
         EditorView.theme({
           "&": { height: "100%" },
           ".cm-scroller": { overflow: "auto" },
@@ -417,6 +443,31 @@ export default function EditorPage() {
               Supprimer
             </Button>
           )}
+          {role !== "viewer" && selection && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setCommentSelection(selection);
+                setCommentModalOpen(true);
+              }}
+            >
+              <MessageSquare size={14} />
+              Commenter
+            </Button>
+          )}
+          <button
+            type="button"
+            onClick={() => setCommentPanelOpen((v) => !v)}
+            className="relative rounded-md px-2 py-1 text-sm text-gray-600 hover:bg-gray-100"
+          >
+            <MessageSquare size={16} />
+            {comments.filter((c) => !c.isResolved).length > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent-500 text-[10px] text-white">
+                {comments.filter((c) => !c.isResolved).length}
+              </span>
+            )}
+          </button>
           <PresenceBar users={presence} currentRole={role} />
         </div>
       </header>
@@ -462,20 +513,39 @@ export default function EditorPage() {
           />
         ))}
 
-      {/* Double panel — visible only when access is granted */}
+      {/* Panels — visible only when access is granted */}
       {(isOwner || tokenStatus === "valid") && !deletedByOwner ? (
         <div className="flex flex-1 overflow-hidden">
           {/* Left — CodeMirror source */}
           <div
             ref={editorRef}
-            className="w-1/2 overflow-hidden border-r border-gray-200"
+            className={`overflow-hidden border-r border-gray-200 ${commentPanelOpen ? "w-1/3" : "w-1/2"}`}
           />
 
-          {/* Right — Rendered preview */}
+          {/* Center — Rendered preview */}
           <div
-            className="prose prose-sm max-w-none w-1/2 overflow-auto p-6"
+            className={`prose prose-sm max-w-none overflow-auto p-6 ${commentPanelOpen ? "w-1/3" : "w-1/2"}`}
             dangerouslySetInnerHTML={{ __html: html }}
           />
+
+          {/* Right — Comment panel */}
+          {commentPanelOpen && (
+            <div className="w-1/3 overflow-hidden border-l border-gray-200">
+              <div className="flex items-center justify-between border-b border-gray-200 px-3 py-2">
+                <span className="text-xs font-medium text-gray-600">
+                  Commentaires ({comments.length})
+                </span>
+              </div>
+              <CommentPanel
+                comments={comments}
+                currentUserUUID={user?.uuid ?? ""}
+                isOwner={isOwner}
+                role={role}
+                onDelete={deleteComment}
+                onToggleResolved={toggleResolved}
+              />
+            </div>
+          )}
         </div>
       ) : (
         <div className="flex flex-1 items-center justify-center text-gray-400">
@@ -600,6 +670,63 @@ export default function EditorPage() {
           Cette action supprimera le document pour vous et tous les
           collaborateurs.
         </p>
+      </Modal>
+
+      <Modal
+        open={commentModalOpen}
+        onClose={() => {
+          setCommentModalOpen(false);
+          setCommentText("");
+        }}
+        title="Ajouter un commentaire"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setCommentModalOpen(false);
+                setCommentText("");
+              }}
+            >
+              Annuler
+            </Button>
+            <Button
+              disabled={!commentText.trim() || !commentSelection}
+              onClick={() => {
+                if (!user || !commentSelection || !commentText.trim()) return;
+                addComment(
+                  { name: user.username, uuid: user.uuid },
+                  commentSelection.from,
+                  commentSelection.to,
+                  commentText.trim(),
+                );
+                setCommentText("");
+                setCommentSelection(null);
+                setCommentModalOpen(false);
+                setCommentPanelOpen(true);
+              }}
+            >
+              Ajouter
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          {commentSelection && (
+            <p className="text-xs text-gray-400">
+              Sélection : caractères {commentSelection.from}–
+              {commentSelection.to}
+            </p>
+          )}
+          <textarea
+            value={commentText}
+            onChange={(e) => setCommentText(e.target.value)}
+            placeholder="Votre commentaire…"
+            rows={3}
+            autoFocus
+            className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+          />
+        </div>
       </Modal>
 
       {toastMessage && (
