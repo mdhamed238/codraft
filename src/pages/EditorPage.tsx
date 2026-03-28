@@ -12,6 +12,7 @@ import { useUser } from "@/hooks/useUser";
 import { renderMarkdown, extractTitle } from "@/lib/markdown";
 import { usePresence } from "@/hooks/usePresence";
 import PresenceBar from "@/components/PresenceBar";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { Button, Modal, Toast, Banner } from "@/components/ui";
 import {
   getDocumentAccess,
@@ -132,6 +133,8 @@ export default function EditorPage() {
   const [copyLoading, setCopyLoading] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deletedByOwner, setDeletedByOwner] = useState(false);
+  const isOnline = useNetworkStatus();
+  const prevOnlineRef = useRef(true);
 
   const { ydoc, provider, isSynced, role, tokenStatus } = useYDoc(
     effectiveRoomId,
@@ -176,6 +179,14 @@ export default function EditorPage() {
       accessType: role === "editor" ? "edit" : "view",
     });
   }, [isOwner, tokenStatus, effectivePeerToken, effectiveRoomId, role]);
+
+  // Show toast when connection is restored after being offline
+  useEffect(() => {
+    if (isOnline && !prevOnlineRef.current) {
+      setToastMessage("Connexion rétablie — synchronisation en cours…");
+    }
+    prevOnlineRef.current = isOnline;
+  }, [isOnline]);
 
   // Peers: detect deletion (initial state + live changes), show banner, then redirect
   useEffect(() => {
@@ -395,6 +406,14 @@ export default function EditorPage() {
           <PresenceBar users={presence} currentRole={role} />
         </div>
       </header>
+
+      {/* Offline banner */}
+      {!isOnline && (
+        <Banner
+          variant="offline"
+          message="Vous êtes hors ligne — les modifications sont sauvegardées localement."
+        />
+      )}
 
       {/* Deletion banner for peers */}
       {deletedByOwner && (
