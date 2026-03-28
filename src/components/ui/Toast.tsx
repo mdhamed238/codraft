@@ -10,9 +10,9 @@ interface ToastProps {
 }
 
 const variantClasses: Record<ToastVariant, string> = {
-  info: "bg-accent-50 text-brand-900 border border-accent-500",
-  success: "bg-green-50 text-green-800 border border-success",
-  warning: "bg-amber-50 text-amber-800 border border-warning",
+  info: "bg-accent-50 text-accent-500 border border-accent-500",
+  success: "bg-[#F0FDF4] text-success border border-success",
+  warning: "bg-[#FEF3C7] text-warning border border-warning",
 };
 
 export default function Toast({ message, variant, onDismiss }: ToastProps) {
@@ -24,16 +24,16 @@ export default function Toast({ message, variant, onDismiss }: ToastProps) {
   return (
     <div
       role="alert"
-      className={`fixed top-4 right-4 z-50 flex items-center gap-2 rounded-lg shadow px-4 py-3 text-sm max-w-sm ${variantClasses[variant]}`}
+      className={`fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-xl px-5 py-3 text-base shadow-lg ${variantClasses[variant]}`}
     >
       <span className="flex-1">{message}</span>
       <button
         type="button"
         onClick={onDismiss}
-        className="ml-2 opacity-70 hover:opacity-100 shrink-0"
+        className="ml-1 shrink-0 opacity-70 hover:opacity-100"
         aria-label="Fermer"
       >
-        <X size={14} />
+        <X size={16} />
       </button>
     </div>
   );

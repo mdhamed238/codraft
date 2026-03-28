@@ -1,4 +1,11 @@
-import { WifiOff, Trash2, AlertCircle, AlertTriangle, X } from "lucide-react";
+import {
+  WifiOff,
+  Trash2,
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle,
+  X,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 type BannerVariant =
@@ -6,7 +13,8 @@ type BannerVariant =
   | "deleted"
   | "unavailable"
   | "warning"
-  | "error";
+  | "error"
+  | "synced";
 
 interface BannerProps {
   variant: BannerVariant;
@@ -22,23 +30,27 @@ interface VariantConfig {
 const variantConfig: Record<BannerVariant, VariantConfig> = {
   offline: {
     icon: WifiOff,
-    containerClasses: "bg-amber-50 border-warning text-amber-800",
+    containerClasses: "bg-[#FEF3C7] border-warning text-warning",
   },
   deleted: {
     icon: Trash2,
-    containerClasses: "bg-red-50 border-danger text-red-800",
+    containerClasses: "bg-[#FEE2E2] border-danger text-danger",
   },
   unavailable: {
     icon: AlertCircle,
-    containerClasses: "bg-accent-50 border-accent-500 text-brand-900",
+    containerClasses: "bg-accent-50 border-accent-500 text-accent-500",
   },
   warning: {
     icon: AlertTriangle,
-    containerClasses: "bg-amber-50 border-warning text-amber-800",
+    containerClasses: "bg-[#FEF3C7] border-warning text-warning",
   },
   error: {
     icon: AlertCircle,
-    containerClasses: "bg-red-50 border-danger text-red-800",
+    containerClasses: "bg-[#FEE2E2] border-danger text-danger",
+  },
+  synced: {
+    icon: CheckCircle,
+    containerClasses: "bg-[#F0FDF4] border-success text-success",
   },
 };
 
@@ -47,7 +59,7 @@ export default function Banner({ variant, message, onDismiss }: BannerProps) {
 
   return (
     <div
-      className={`flex items-center gap-2 border-l-4 px-4 py-2.5 text-sm ${containerClasses}`}
+      className={`flex items-center gap-2 border-l-4 px-4 py-2.5 text-base ${containerClasses}`}
     >
       <Icon size={16} className="shrink-0" />
       <span className="flex-1">{message}</span>

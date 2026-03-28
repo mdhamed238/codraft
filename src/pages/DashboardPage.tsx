@@ -123,10 +123,10 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
-      <header className="bg-gray-800 text-white px-6 py-3 flex items-center justify-between">
-        <span className="text-lg font-bold tracking-tight">CoDraft</span>
+      <header className="bg-brand-900 text-white px-6 py-3 flex items-center justify-between">
+        <span className="text-[17px] font-bold tracking-tight">CoDraft</span>
         {user && (
-          <span className="rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+          <span className="rounded-full bg-white/10 px-3 py-1 text-[15px] font-medium">
             {user.username}
           </span>
         )}
@@ -134,8 +134,10 @@ export default function DashboardPage() {
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-6 py-8 flex flex-col gap-6">
         <div className="flex items-center justify-between">
-          <h1 className="text-lg font-semibold text-gray-900">Mes documents</h1>
-          <Button onClick={() => setModalOpen(true)}>
+          <h1 className="text-[20px] font-semibold text-gray-900">
+            Mes documents
+          </h1>
+          <Button onClick={() => setModalOpen(true)} className="text-base">
             <Plus size={14} />
             Nouveau document
           </Button>
@@ -146,7 +148,7 @@ export default function DashboardPage() {
             {docs.map((doc) => (
               <div
                 key={doc.id}
-                className="rounded-xl border border-border bg-white p-4 flex flex-col gap-3 hover:shadow-sm transition-shadow cursor-pointer"
+                className={`rounded-xl border border-border p-4 flex flex-col gap-3 hover:shadow-sm transition-shadow cursor-pointer ${doc.role === "viewer" ? "bg-[#f5f5f5]" : "bg-white"}`}
                 onClick={() => navigate(`/doc/${doc.id}`)}
               >
                 <div className="flex items-start gap-2">
@@ -154,36 +156,27 @@ export default function DashboardPage() {
                     size={16}
                     className="text-gray-400 mt-0.5 shrink-0"
                   />
-                  <span className="text-sm font-medium text-gray-900 leading-snug line-clamp-2">
+                  <span
+                    className={`text-[16px] font-medium leading-snug line-clamp-2 ${doc.title === "Document sans titre" ? "text-[#a0a0a0]" : "text-gray-900"}`}
+                  >
                     {doc.title}
                   </span>
                 </div>
-                <p className="text-xs text-gray-400">
+                <p className="text-[13px] text-[#a0a0a0]">
                   {timeAgo(doc.updatedAt)}
+                  {doc.participants && doc.participants.length > 0 && (
+                    <>
+                      {" "}
+                      · {doc.participants.length} participant
+                      {doc.participants.length > 1 ? "s" : ""}
+                    </>
+                  )}
                 </p>
-                {doc.participants && doc.participants.length > 0 && (
-                  <div className="flex items-center gap-1">
-                    {doc.participants.slice(0, 3).map((name) => (
-                      <span
-                        key={name}
-                        className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-[10px] font-medium text-gray-600"
-                        title={name}
-                      >
-                        {name[0]?.toUpperCase()}
-                      </span>
-                    ))}
-                    {doc.participants.length > 3 && (
-                      <span className="text-xs text-gray-400">
-                        +{doc.participants.length - 3}
-                      </span>
-                    )}
-                  </div>
-                )}
                 <div className="flex items-center justify-between mt-auto">
                   <Badge role={doc.role} />
                   {isOwnerDoc(doc) ? (
                     <Button
-                      variant="danger"
+                      variant="danger-ghost"
                       size="sm"
                       onClick={(e) => {
                         e.stopPropagation();
@@ -194,7 +187,7 @@ export default function DashboardPage() {
                     </Button>
                   ) : (
                     <Button
-                      variant="secondary"
+                      variant="ghost"
                       size="sm"
                       onClick={(e) => {
                         e.stopPropagation();
@@ -211,10 +204,10 @@ export default function DashboardPage() {
         ) : (
           <div className="rounded-xl border border-dashed border-border bg-white p-10 text-center flex flex-col items-center gap-2">
             <FileText size={32} className="text-gray-300" />
-            <p className="text-sm font-medium text-gray-500">
+            <p className="text-[17px] font-medium text-[#c0c0c0]">
               État vide — aucun document pour l&apos;instant
             </p>
-            <p className="text-xs text-gray-400">
+            <p className="text-base text-[#d0d0d0]">
               Créez votre premier document pour commencer.
             </p>
           </div>
@@ -252,7 +245,7 @@ export default function DashboardPage() {
       >
         <div className="flex flex-col gap-3">
           <label
-            className="text-sm font-medium text-gray-700"
+            className="text-base font-medium text-gray-700"
             htmlFor="doc-title"
           >
             Titre du document
@@ -266,7 +259,7 @@ export default function DashboardPage() {
             placeholder="Document sans titre"
             maxLength={80}
             autoFocus
-            className="w-full rounded-lg border border-border px-4 py-2.5 text-sm outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+            className="w-full rounded-lg border border-border px-4 py-2.5 text-base outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
           />
         </div>
       </Modal>
@@ -275,6 +268,7 @@ export default function DashboardPage() {
         open={docToDelete !== null}
         onClose={() => setDocToDelete(null)}
         title="Supprimer le document ?"
+        titleClassName="text-danger"
         footer={
           <>
             <Button variant="secondary" onClick={() => setDocToDelete(null)}>
@@ -286,8 +280,10 @@ export default function DashboardPage() {
           </>
         }
       >
-        <p className="text-sm text-gray-600">
-          Cette action supprimera le document de votre tableau de bord.
+        <p className="text-base text-gray-900">
+          Cette action est irréversible.
+          <br />
+          Le document sera supprimé pour tous les utilisateurs connectés.
         </p>
       </Modal>
     </div>

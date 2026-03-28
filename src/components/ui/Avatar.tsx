@@ -32,7 +32,7 @@ export default function Avatar({
 
   return (
     <div
-      className="relative inline-flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-full text-xs font-medium text-white"
+      className="relative inline-flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-full text-sm font-medium text-white"
       style={{
         backgroundColor: dimmed ? "#9CA3AF" : bgColor,
         filter: dimmed ? "grayscale(1)" : undefined,
