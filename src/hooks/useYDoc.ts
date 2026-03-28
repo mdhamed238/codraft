@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Doc as YDoc } from "yjs";
 import type { WebrtcProvider } from "y-webrtc";
-import type { Role, UserAwareness } from "@/types";
+import type { Role, UserAwareness, TokenStatus } from "@/types";
 import {
   createYDoc,
   createWebRTCProvider,
@@ -27,6 +27,7 @@ interface UseYDocReturn {
   isSynced: boolean;
   role: Role;
   peers: UserAwareness[];
+  tokenStatus: TokenStatus;
 }
 
 export function useYDoc(
@@ -41,6 +42,9 @@ export function useYDoc(
   const listenersRef = useRef(new Set<() => void>());
   const [isSynced, setIsSynced] = useState(false);
   const [role, setRole] = useState<Role>(isOwner ? "owner" : "viewer");
+  const [tokenStatus, setTokenStatus] = useState<TokenStatus>(
+    isOwner ? "valid" : "pending",
+  );
   const [peers, setPeers] = useState<UserAwareness[]>([]);
 
   const subscribe = (callback: () => void) => {
@@ -88,10 +92,15 @@ export function useYDoc(
     }
 
     const unsub = onAwarenessChange(provider, () => {
-      const r = resolveRole(provider, peerToken ?? null);
-      if (r) {
-        setRole(r);
-        setPeerAwareness(provider, user, r);
+      const result = resolveRole(provider, peerToken ?? null);
+      if (result.status === "valid") {
+        setRole(result.role);
+        setTokenStatus("valid");
+        setPeerAwareness(provider, user, result.role);
+      } else if (result.status === "invalid-token") {
+        setTokenStatus("invalid-token");
+      } else {
+        setTokenStatus("owner-absent");
       }
     });
     return unsub;
@@ -119,5 +128,5 @@ export function useYDoc(
     });
   }, [provider, ydoc.clientID]);
 
-  return { ydoc, provider, isSynced, role, peers };
+  return { ydoc, provider, isSynced, role, peers, tokenStatus };
 }

@@ -2,7 +2,12 @@ import * as Y from "yjs";
 import { WebrtcProvider } from "y-webrtc";
 import { IndexeddbPersistence } from "y-indexeddb";
 import { getUserColor } from "@/lib/userColors";
-import type { Role, UserAwareness, OwnerAwareness } from "@/types";
+import type {
+  Role,
+  UserAwareness,
+  OwnerAwareness,
+  ResolveRoleResult,
+} from "@/types";
 
 const SIGNALING_SERVERS = [
   import.meta.env.VITE_SIGNALING_URL || "ws://localhost:4444",
@@ -82,18 +87,19 @@ export function setPeerAwareness(
 export function resolveRole(
   provider: WebrtcProvider,
   peerToken: string | null,
-): Role | null {
+): ResolveRoleResult {
   const states = provider.awareness.getStates();
   for (const [, state] of states) {
     const s = state as Partial<OwnerAwareness>;
     if (s.role === "owner" && s.accessToken) {
       if (peerToken === s.accessToken) {
-        return s.accessType === "edit" ? "editor" : "viewer";
+        const role: Role = s.accessType === "edit" ? "editor" : "viewer";
+        return { status: "valid", role };
       }
-      return null;
+      return { status: "invalid-token" };
     }
   }
-  return null;
+  return { status: "owner-absent" };
 }
 
 export function onAwarenessChange(

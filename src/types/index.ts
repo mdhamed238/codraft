@@ -1,5 +1,16 @@
 export type Role = "owner" | "editor" | "viewer";
 
+export type TokenStatus =
+  | "pending"
+  | "valid"
+  | "invalid-token"
+  | "owner-absent";
+
+export type ResolveRoleResult =
+  | { status: "valid"; role: Role }
+  | { status: "invalid-token" }
+  | { status: "owner-absent" };
+
 export interface UserAwareness {
   name: string;
   uuid: string;
