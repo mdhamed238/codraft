@@ -121,6 +121,14 @@ export function markDocumentDeleted(doc: Y.Doc): void {
   getMeta(doc).set("deleted", true);
 }
 
+export async function purgeLocalDocument(roomId: string): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const req = indexedDB.deleteDatabase(roomId);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
 export async function deleteDocument(roomId: string): Promise<void> {
   const doc = createYDoc();
   const persistence = createIndexedDBProvider(doc, roomId);
