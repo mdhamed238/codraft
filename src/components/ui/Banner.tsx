@@ -1,7 +1,12 @@
 import { WifiOff, Trash2, AlertCircle, AlertTriangle, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-type BannerVariant = "offline" | "deleted" | "unavailable" | "warning";
+type BannerVariant =
+  | "offline"
+  | "deleted"
+  | "unavailable"
+  | "warning"
+  | "error";
 
 interface BannerProps {
   variant: BannerVariant;
@@ -30,6 +35,10 @@ const variantConfig: Record<BannerVariant, VariantConfig> = {
   warning: {
     icon: AlertTriangle,
     containerClasses: "bg-amber-50 border-warning text-amber-800",
+  },
+  error: {
+    icon: AlertCircle,
+    containerClasses: "bg-red-50 border-danger text-red-800",
   },
 };
 

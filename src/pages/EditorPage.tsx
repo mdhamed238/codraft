@@ -12,7 +12,7 @@ import { useUser } from "@/hooks/useUser";
 import { renderMarkdown, extractTitle } from "@/lib/markdown";
 import { usePresence } from "@/hooks/usePresence";
 import PresenceBar from "@/components/PresenceBar";
-import { Button, Modal, Toast } from "@/components/ui";
+import { Button, Modal, Toast, Banner } from "@/components/ui";
 import {
   getDocumentAccess,
   saveDocumentAccess,
@@ -113,27 +113,59 @@ export default function EditorPage() {
     [effectiveRoomId],
   );
   const peerToken = useMemo(() => parsePeerTokenFromHash(), []);
+  const [savedPeerToken, setSavedPeerToken] = useState<string | null>(null);
+  const [savedTokenLoaded, setSavedTokenLoaded] = useState(
+    !!peerToken || isOwner,
+  );
+  const effectivePeerToken = peerToken ?? savedPeerToken;
   const [shareState, setShareState] = useState<DocumentAccess | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [copyLoading, setCopyLoading] = useState(false);
 
-  const { ydoc, provider, isSynced, role } = useYDoc(effectiveRoomId, {
-    isOwner,
-    userName: user?.username ?? "",
-    userUUID: user?.uuid ?? "",
-    accessToken: shareState?.accessToken ?? null,
-    accessType: shareState?.accessType ?? "view",
-    peerToken,
-  });
+  const { ydoc, provider, isSynced, role, tokenStatus } = useYDoc(
+    effectiveRoomId,
+    {
+      isOwner,
+      userName: user?.username ?? "",
+      userUUID: user?.uuid ?? "",
+      accessToken: shareState?.accessToken ?? null,
+      accessType: shareState?.accessType ?? "view",
+      peerToken: effectivePeerToken,
+    },
+  );
   const presence = usePresence(provider);
 
-  // Observe Y.Text → update preview + title
+  // Load saved peer token from IndexedDB for returning peers (no hash in URL)
+  useEffect(() => {
+    if (isOwner || peerToken) return;
+    let cancelled = false;
+    void getDocumentAccess(effectiveRoomId).then((saved) => {
+      if (cancelled) return;
+      if (saved) setSavedPeerToken(saved.accessToken);
+      setSavedTokenLoaded(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOwner, peerToken, effectiveRoomId]);
+
+  // Add shared doc to dashboard only after successful token validation
   useEffect(() => {
     if (!effectiveRoomId || isOwner) return;
+    if (tokenStatus !== "valid") return;
     if (role !== "editor" && role !== "viewer") return;
     upsertSharedDoc(effectiveRoomId, role);
-  }, [effectiveRoomId, isOwner, role]);
+  }, [effectiveRoomId, isOwner, role, tokenStatus]);
+
+  // Persist peer token to IndexedDB for future rejoins
+  useEffect(() => {
+    if (isOwner || tokenStatus !== "valid" || !effectivePeerToken) return;
+    void saveDocumentAccess(effectiveRoomId, {
+      accessToken: effectivePeerToken,
+      accessType: role === "editor" ? "edit" : "view",
+    });
+  }, [isOwner, tokenStatus, effectivePeerToken, effectiveRoomId, role]);
 
   // Redirect non-owners when the owner deletes the document
   useEffect(() => {
@@ -319,20 +351,40 @@ export default function EditorPage() {
         </div>
       </header>
 
-      {/* Double panel */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Left — CodeMirror source */}
-        <div
-          ref={editorRef}
-          className="w-1/2 overflow-hidden border-r border-gray-200"
+      {/* Token validation banners for non-owners */}
+      {!isOwner && tokenStatus === "invalid-token" && savedTokenLoaded && (
+        <Banner
+          variant="error"
+          message="Lien invalide ou accès révoqué — vous n'avez pas accès à ce document."
         />
+      )}
+      {!isOwner && tokenStatus === "owner-absent" && (
+        <Banner
+          variant="unavailable"
+          message="En attente du propriétaire du document…"
+        />
+      )}
 
-        {/* Right — Rendered preview */}
-        <div
-          className="prose prose-sm max-w-none w-1/2 overflow-auto p-6"
-          dangerouslySetInnerHTML={{ __html: html }}
-        />
-      </div>
+      {/* Double panel — visible only when access is granted */}
+      {isOwner || tokenStatus === "valid" ? (
+        <div className="flex flex-1 overflow-hidden">
+          {/* Left — CodeMirror source */}
+          <div
+            ref={editorRef}
+            className="w-1/2 overflow-hidden border-r border-gray-200"
+          />
+
+          {/* Right — Rendered preview */}
+          <div
+            className="prose prose-sm max-w-none w-1/2 overflow-auto p-6"
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+        </div>
+      ) : (
+        <div className="flex flex-1 items-center justify-center text-gray-400">
+          {tokenStatus === "pending" && "Connexion en cours…"}
+        </div>
+      )}
 
       <Modal
         open={isOwner && shareModalOpen}
