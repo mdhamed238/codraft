@@ -20,6 +20,7 @@ import { Button, Modal, Toast, Banner } from "@/components/ui";
 import {
   getDocumentAccess,
   saveDocumentAccess,
+  deleteDocumentAccess,
   type DocumentAccess,
 } from "@/lib/userStore";
 import {
@@ -214,6 +215,7 @@ export default function EditorPage() {
       saveStoredDocs(docs);
       setTimeout(() => {
         void purgeLocalDocument(effectiveRoomId);
+        void deleteDocumentAccess(effectiveRoomId);
         navigate("/");
       }, 3000);
     };
@@ -237,6 +239,7 @@ export default function EditorPage() {
     saveStoredDocs(docs);
     setTimeout(() => {
       void purgeLocalDocument(effectiveRoomId);
+      void deleteDocumentAccess(effectiveRoomId);
       navigate("/");
     }, 500);
   }
