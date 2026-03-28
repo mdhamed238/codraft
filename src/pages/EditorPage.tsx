@@ -18,11 +18,7 @@ import {
   saveDocumentAccess,
   type DocumentAccess,
 } from "@/lib/userStore";
-import {
-  isDocumentDeleted,
-  markDocumentDeleted,
-  purgeLocalDocument,
-} from "@/lib/yjs";
+import { isDocumentDeleted } from "@/lib/yjs";
 
 const DOCS_STORE_KEY = "codraft-docs";
 
@@ -65,10 +61,6 @@ function getStoredDocs(): StoredDoc[] {
   } catch {
     return [];
   }
-}
-
-function isKnownDoc(roomId: string): boolean {
-  return getStoredDocs().some((d) => d.id === roomId);
 }
 
 function saveStoredDocs(docs: StoredDoc[]): void {
@@ -130,8 +122,6 @@ export default function EditorPage() {
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [copyLoading, setCopyLoading] = useState(false);
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [deletedByOwner, setDeletedByOwner] = useState(false);
 
   const { ydoc, provider, isSynced, role, tokenStatus } = useYDoc(
     effectiveRoomId,
@@ -177,42 +167,16 @@ export default function EditorPage() {
     });
   }, [isOwner, tokenStatus, effectivePeerToken, effectiveRoomId, role]);
 
-  // Peers: detect deletion (initial state + live changes), show banner, then redirect
+  // Redirect non-owners when the owner deletes the document
   useEffect(() => {
-    if (isOwner || deletedByOwner) return;
+    if (isOwner) return;
     const meta = ydoc.getMap("meta");
-    const onDeleted = () => {
-      setDeletedByOwner(true);
-      const docs = getStoredDocs().filter((d) => d.id !== effectiveRoomId);
-      saveStoredDocs(docs);
-      setTimeout(() => {
-        void purgeLocalDocument(effectiveRoomId);
-        navigate("/");
-      }, 3000);
-    };
-    // Check current state (runs again when isSynced flips to true after IndexedDB load)
-    if (isDocumentDeleted(ydoc)) {
-      onDeleted();
-      return;
-    }
-    // Watch for live deletion by owner
     const handler = () => {
-      if (isDocumentDeleted(ydoc)) onDeleted();
+      if (isDocumentDeleted(ydoc)) navigate("/");
     };
     meta.observe(handler);
     return () => meta.unobserve(handler);
-  }, [ydoc, isOwner, isSynced, navigate, effectiveRoomId, deletedByOwner]);
-
-  function handleOwnerDelete() {
-    setDeleteModalOpen(false);
-    markDocumentDeleted(ydoc);
-    const docs = getStoredDocs().filter((d) => d.id !== effectiveRoomId);
-    saveStoredDocs(docs);
-    setTimeout(() => {
-      void purgeLocalDocument(effectiveRoomId);
-      navigate("/");
-    }, 500);
-  }
+  }, [ydoc, isOwner, navigate]);
 
   useEffect(() => {
     if (!isOwner) return;
@@ -383,54 +347,26 @@ export default function EditorPage() {
               Partager
             </Button>
           )}
-          {isOwner && (
-            <Button
-              size="sm"
-              variant="danger"
-              onClick={() => setDeleteModalOpen(true)}
-            >
-              Supprimer
-            </Button>
-          )}
           <PresenceBar users={presence} currentRole={role} />
         </div>
       </header>
 
-      {/* Deletion banner for peers */}
-      {deletedByOwner && (
+      {/* Token validation banners for non-owners */}
+      {!isOwner && tokenStatus === "invalid-token" && savedTokenLoaded && (
         <Banner
-          variant="deleted"
-          message="Ce document a été supprimé par le propriétaire. Redirection…"
+          variant="error"
+          message="Lien invalide ou accès révoqué — vous n'avez pas accès à ce document."
+        />
+      )}
+      {!isOwner && tokenStatus === "owner-absent" && (
+        <Banner
+          variant="unavailable"
+          message="En attente du propriétaire du document…"
         />
       )}
 
-      {/* Token validation banners for non-owners (hidden when doc is deleted) */}
-      {!isOwner &&
-        !deletedByOwner &&
-        tokenStatus === "invalid-token" &&
-        savedTokenLoaded && (
-          <Banner
-            variant="error"
-            message="Lien invalide ou accès révoqué — vous n'avez pas accès à ce document."
-          />
-        )}
-      {!isOwner &&
-        !deletedByOwner &&
-        tokenStatus === "owner-absent" &&
-        (isKnownDoc(effectiveRoomId) ? (
-          <Banner
-            variant="unavailable"
-            message="En attente du propriétaire du document…"
-          />
-        ) : (
-          <Banner
-            variant="error"
-            message="Lien invalide ou accès révoqué — vous n'avez pas accès à ce document."
-          />
-        ))}
-
       {/* Double panel — visible only when access is granted */}
-      {(isOwner || tokenStatus === "valid") && !deletedByOwner ? (
+      {isOwner || tokenStatus === "valid" ? (
         <div className="flex flex-1 overflow-hidden">
           {/* Left — CodeMirror source */}
           <div
@@ -543,30 +479,6 @@ export default function EditorPage() {
             Révoquer
           </Button>
         </div>
-      </Modal>
-
-      <Modal
-        open={isOwner && deleteModalOpen}
-        onClose={() => setDeleteModalOpen(false)}
-        title="Supprimer le document ?"
-        footer={
-          <>
-            <Button
-              variant="secondary"
-              onClick={() => setDeleteModalOpen(false)}
-            >
-              Annuler
-            </Button>
-            <Button variant="danger" onClick={() => void handleOwnerDelete()}>
-              Supprimer
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-gray-600">
-          Cette action supprimera le document pour vous et tous les
-          collaborateurs.
-        </p>
       </Modal>
 
       {toastMessage && (
