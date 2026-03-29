@@ -10,6 +10,7 @@ interface StoredComment {
   anchorStartRel: unknown;
   anchorEndRel: unknown;
   text: string;
+  quotedText?: string;
   createdAt: number;
   isResolved: boolean;
 }
@@ -42,6 +43,7 @@ function buildComments(doc: Y.Doc): CommentObject[] {
         anchorStart: start,
         anchorEnd: end,
         text: stored.text,
+        quotedText: stored.quotedText ?? "",
         createdAt: stored.createdAt,
         isResolved: stored.isResolved,
       });
@@ -72,6 +74,7 @@ export function useComments(ydoc: Y.Doc) {
       anchorStart: number,
       anchorEnd: number,
       text: string,
+      quotedText: string,
     ) => {
       const ytext = ydoc.getText("content");
       const startRel = Y.createRelativePositionFromTypeIndex(
@@ -88,6 +91,7 @@ export function useComments(ydoc: Y.Doc) {
         anchorStartRel: Y.relativePositionToJSON(startRel),
         anchorEndRel: Y.relativePositionToJSON(endRel),
         text,
+        quotedText,
         createdAt: Date.now(),
         isResolved: false,
       };

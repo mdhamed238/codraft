@@ -4,7 +4,7 @@ import { generateUUID } from "@/lib/uuid";
 import { useParams, useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EditorView, basicSetup } from "codemirror";
-import { EditorState } from "@codemirror/state";
+import { EditorState, Compartment } from "@codemirror/state";
 import { markdown } from "@codemirror/lang-markdown";
 import { keymap } from "@codemirror/view";
 import { indentWithTab } from "@codemirror/commands";
@@ -18,6 +18,13 @@ import PresenceBar from "@/components/PresenceBar";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { useComments } from "@/hooks/useComments";
 import CommentPanel from "@/components/CommentPanel";
+import {
+  commentsFacet,
+  focusCommentEffect,
+  focusedCommentField,
+  highlightPlugin,
+  commentClickHandler,
+} from "@/lib/commentHighlights";
 import {
   MessageSquare,
   History,
@@ -151,6 +158,9 @@ export default function EditorPage() {
   const [commentPanelOpen, setCommentPanelOpen] = useState(false);
   const [commentModalOpen, setCommentModalOpen] = useState(false);
   const [commentText, setCommentText] = useState("");
+  const [commentQuotedText, setCommentQuotedText] = useState("");
+  const [focusedCommentId, setFocusedCommentId] = useState<string | null>(null);
+  const commentCompartmentRef = useRef(new Compartment());
   const [selection, setSelection] = useState<{
     from: number;
     to: number;
@@ -196,6 +206,39 @@ export default function EditorPage() {
       navigate("/");
     }
   }, [hasUnsavedChanges, role, navigate]);
+
+  // Panel→Editor: click comment card → scroll editor to range + highlight
+  const handleClickComment = useCallback(
+    (comment: { id: string; anchorStart: number; anchorEnd: number }) => {
+      const view = viewRef.current;
+      if (!view) return;
+      view.dispatch({ effects: focusCommentEffect.of(comment.id) });
+      view.dispatch({
+        effects: EditorView.scrollIntoView(comment.anchorStart, {
+          y: "center",
+        }),
+      });
+      setTimeout(() => {
+        viewRef.current?.dispatch({
+          effects: focusCommentEffect.of(null),
+        });
+      }, 3000);
+    },
+    [],
+  );
+
+  // Editor→Panel: click highlighted text → open panel + scroll to comment
+  const handleClickCommentRange = useCallback(
+    (commentId: string) => {
+      setFocusedCommentId(commentId);
+      if (!commentPanelOpen) {
+        setCommentPanelOpen(true);
+        setVersionPanelOpen(false);
+      }
+      setTimeout(() => setFocusedCommentId(null), 3000);
+    },
+    [commentPanelOpen],
+  );
 
   // Warn on browser tab close/refresh if unsaved changes
   useEffect(() => {
@@ -415,6 +458,10 @@ export default function EditorPage() {
         ]),
         yCollab(ytext, provider.awareness),
         EditorView.editable.of(!isReadonly),
+        commentCompartmentRef.current.of(commentsFacet.of(comments)),
+        focusedCommentField,
+        highlightPlugin,
+        commentClickHandler(handleClickCommentRange),
         EditorView.updateListener.of((update) => {
           if (update.selectionSet) {
             const sel = update.state.selection.main;
@@ -447,7 +494,18 @@ export default function EditorPage() {
     return () => {
       view.destroy();
     };
-  }, [editorEl, ydoc, provider, role, isLoading]);
+  }, [editorEl, ydoc, provider, role, isLoading, handleClickCommentRange]);
+
+  // Reconfigure comment highlights when comments change
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: commentCompartmentRef.current.reconfigure(
+        commentsFacet.of(comments),
+      ),
+    });
+  }, [comments]);
 
   const { wordCount } = useMemo(() => {
     const stripped = content
@@ -686,6 +744,12 @@ export default function EditorPage() {
                 type="button"
                 onClick={() => {
                   setCommentSelection(selection);
+                  setCommentQuotedText(
+                    viewRef.current?.state.sliceDoc(
+                      selection.from,
+                      selection.to,
+                    ) ?? "",
+                  );
                   setCommentModalOpen(true);
                 }}
                 className="absolute right-4 top-16 z-10 rounded-lg bg-brand-900 px-4 py-2.5 text-[13px] text-white shadow-lg hover:bg-brand-950"
@@ -732,6 +796,8 @@ export default function EditorPage() {
                 role={role}
                 onDelete={deleteComment}
                 onToggleResolved={toggleResolved}
+                onClickComment={handleClickComment}
+                focusedCommentId={focusedCommentId}
               />
             </div>
           )}
@@ -916,6 +982,7 @@ export default function EditorPage() {
                   commentSelection.from,
                   commentSelection.to,
                   commentText.trim(),
+                  commentQuotedText,
                 );
                 setCommentText("");
                 setCommentSelection(null);
@@ -929,11 +996,10 @@ export default function EditorPage() {
         }
       >
         <div className="flex flex-col gap-3">
-          {commentSelection && (
-            <p className="text-sm text-[#a0a0a0]">
-              Sélection : caractères {commentSelection.from}–
-              {commentSelection.to}
-            </p>
+          {commentQuotedText && (
+            <div className="line-clamp-3 rounded border-l-2 border-accent-500 bg-accent-50 px-3 py-2 text-[13px] italic text-gray-600">
+              &ldquo;{commentQuotedText}&rdquo;
+            </div>
           )}
           <textarea
             value={commentText}

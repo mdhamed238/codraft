@@ -30,6 +30,7 @@ export interface CommentObject {
   anchorStart: number;
   anchorEnd: number;
   text: string;
+  quotedText: string;
   createdAt: number;
   isResolved: boolean;
 }

@@ -9,3 +9,13 @@
   --color-user-7: #be185d;
   --color-user-8: #065f46;
 }
+
+.cm-comment-highlight {
+  background-color: rgba(255, 213, 79, 0.3);
+  border-bottom: 2px solid rgba(255, 193, 7, 0.6);
+  cursor: pointer;
+}
+
+.cm-comment-highlight-active {
+  background-color: rgba(255, 213, 79, 0.6);
+}
