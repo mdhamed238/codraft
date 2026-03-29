@@ -10,30 +10,12 @@ import {
   deleteDocumentAccess,
 } from "@/lib/userStore";
 import { deleteDocument, purgeLocalDocument } from "@/lib/yjs";
-
-interface Doc {
-  id: string;
-  title: string;
-  updatedAt: number;
-  role: "owner" | "editor" | "viewer";
-  isOwner?: boolean;
-  participants?: string[];
-}
-
-const STORE_KEY = "codraft-docs";
-
-function getDocs(): Doc[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORE_KEY) ?? "[]") as Doc[];
-    return raw.sort((a, b) => b.updatedAt - a.updatedAt);
-  } catch {
-    return [];
-  }
-}
-
-function saveDocs(docs: Doc[]): void {
-  localStorage.setItem(STORE_KEY, JSON.stringify(docs));
-}
+import {
+  getDocumentList,
+  saveDocument,
+  deleteDocumentRecord,
+  type DocRecord,
+} from "@/lib/documentStore";
 
 function timeAgo(ms: number): string {
   const diff = Date.now() - ms;
@@ -49,39 +31,43 @@ function timeAgo(ms: number): string {
 export default function DashboardPage() {
   const { user } = useUser();
   const navigate = useNavigate();
-  const [docs, setDocs] = useState<Doc[]>(getDocs);
+  const [docs, setDocs] = useState<DocRecord[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [showBanner, setShowBanner] = useState(false);
   const [warningAlreadyShown, setWarningAlreadyShown] = useState(false);
   const [pendingNavigate, setPendingNavigate] = useState<string | null>(null);
-  const [docToDelete, setDocToDelete] = useState<Doc | null>(null);
+  const [docToDelete, setDocToDelete] = useState<DocRecord | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    getDataWarningShown().then((shown) => {
-      if (cancelled) return;
-      setWarningAlreadyShown(shown);
-      // Show for returning users who have docs but never saw the warning
-      if (!shown && getDocs().length > 0) setShowBanner(true);
-    });
+    void Promise.all([getDocumentList(), getDataWarningShown()]).then(
+      ([list, shown]) => {
+        if (cancelled) return;
+        setDocs(list);
+        setWarningAlreadyShown(shown);
+        // Show banner for returning users who have docs but never saw the warning
+        if (!shown && list.length > 0) setShowBanner(true);
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, []);
 
-  function handleCreate() {
+  async function handleCreate() {
     const title = newTitle.trim() || "Document sans titre";
-    const doc: Doc = {
+    const now = Date.now();
+    const doc: DocRecord = {
       id: generateUUID(),
       title,
-      updatedAt: Date.now(),
-      role: "owner",
       isOwner: true,
+      role: "owner",
+      createdAt: now,
+      updatedAt: now,
     };
-    const updated = [doc, ...docs];
-    saveDocs(updated);
-    setDocs(updated);
+    await saveDocument(doc);
+    setDocs((prev) => [doc, ...prev]);
     setModalOpen(false);
     setNewTitle("");
     if (!warningAlreadyShown) {
@@ -92,27 +78,26 @@ export default function DashboardPage() {
     }
   }
 
-  function handleDelete(id: string) {
-    const updated = docs.filter((d) => d.id !== id);
-    saveDocs(updated);
-    setDocs(updated);
+  async function handleDelete(id: string) {
+    await deleteDocumentRecord(id);
+    setDocs((prev) => prev.filter((d) => d.id !== id));
   }
 
-  function isOwnerDoc(doc: Doc): boolean {
+  function isOwnerDoc(doc: DocRecord): boolean {
     return doc.isOwner ?? doc.role === "owner";
   }
 
-  function handleConfirmOwnerDelete(): void {
+  async function handleConfirmOwnerDelete(): Promise<void> {
     if (!docToDelete) return;
     const id = docToDelete.id;
-    handleDelete(id);
+    await handleDelete(id);
     setDocToDelete(null);
     void deleteDocument(id);
     void deleteDocumentAccess(id);
   }
 
-  function handleQuit(id: string) {
-    handleDelete(id);
+  async function handleQuit(id: string) {
+    await handleDelete(id);
     void purgeLocalDocument(id);
     void deleteDocumentAccess(id);
   }
@@ -192,7 +177,7 @@ export default function DashboardPage() {
                       size="sm"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleQuit(doc.id);
+                        void handleQuit(doc.id);
                       }}
                     >
                       Quitter
@@ -240,7 +225,7 @@ export default function DashboardPage() {
             <Button variant="secondary" onClick={closeModal}>
               Annuler
             </Button>
-            <Button onClick={handleCreate}>Créer</Button>
+            <Button onClick={() => void handleCreate()}>Créer</Button>
           </>
         }
       >
@@ -256,7 +241,7 @@ export default function DashboardPage() {
             type="text"
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleCreate()}
+            onKeyDown={(e) => e.key === "Enter" && void handleCreate()}
             placeholder="Document sans titre"
             maxLength={80}
             autoFocus
@@ -275,7 +260,10 @@ export default function DashboardPage() {
             <Button variant="secondary" onClick={() => setDocToDelete(null)}>
               Annuler
             </Button>
-            <Button variant="danger" onClick={handleConfirmOwnerDelete}>
+            <Button
+              variant="danger"
+              onClick={() => void handleConfirmOwnerDelete()}
+            >
               Supprimer
             </Button>
           </>
