@@ -9,7 +9,14 @@ interface ModalProps {
   titleClassName?: string;
   children: ReactNode;
   footer?: ReactNode;
+  size?: "default" | "lg" | "xl";
 }
+
+const sizeClasses = {
+  default: "max-w-[28rem]",
+  lg: "max-w-2xl",
+  xl: "max-w-4xl",
+} as const;
 
 export default function Modal({
   open,
@@ -18,6 +25,7 @@ export default function Modal({
   titleClassName,
   children,
   footer,
+  size = "default",
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -48,7 +56,7 @@ export default function Modal({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="bg-white rounded-xl shadow-lg w-full max-w-[28rem] mx-4 outline-none"
+        className={`bg-white rounded-xl shadow-lg w-full ${sizeClasses[size]} mx-4 outline-none`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">

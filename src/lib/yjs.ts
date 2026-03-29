@@ -14,7 +14,7 @@ const SIGNALING_SERVERS = [
 ];
 
 export function createYDoc(): Y.Doc {
-  return new Y.Doc();
+  return new Y.Doc({ gc: false });
 }
 
 export function getContent(doc: Y.Doc): Y.Text {

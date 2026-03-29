@@ -10,6 +10,7 @@ import {
   deleteDocumentAccess,
 } from "@/lib/userStore";
 import { deleteDocument, purgeLocalDocument } from "@/lib/yjs";
+import { deleteVersionsByDoc } from "@/lib/versionStore";
 import {
   getDocumentList,
   saveDocument,
@@ -94,12 +95,14 @@ export default function DashboardPage() {
     setDocToDelete(null);
     void deleteDocument(id);
     void deleteDocumentAccess(id);
+    void deleteVersionsByDoc(id);
   }
 
   async function handleQuit(id: string) {
     await handleDelete(id);
     void purgeLocalDocument(id);
     void deleteDocumentAccess(id);
+    void deleteVersionsByDoc(id);
   }
 
   function closeModal() {
