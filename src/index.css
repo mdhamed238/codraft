@@ -153,3 +153,20 @@
 .prose tr:nth-child(even) td {
   background: #f8f8f8;
 }
+
+/* PDF export via window.print() */
+@media print {
+  header,
+  [data-print-hide] {
+    display: none !important;
+  }
+  [data-print-content] {
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  [data-print-content] .prose {
+    max-width: none;
+    padding: 0;
+  }
+}
