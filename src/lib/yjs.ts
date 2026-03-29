@@ -10,7 +10,7 @@ import type {
 } from "@/types";
 
 const SIGNALING_SERVERS = [
-  import.meta.env.VITE_SIGNALING_URL || "ws://localhost:4444",
+  import.meta.env.VITE_SIGNALING_URL || "ws://192.168.166.84/codraft/ws/",
 ];
 
 export function createYDoc(): Y.Doc {
