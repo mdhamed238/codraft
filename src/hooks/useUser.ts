@@ -1,3 +1,4 @@
+import { generateUUID } from "@/lib/uuid";
 import { useEffect, useState } from "react";
 import { getUser, saveUser as persistUser, type User } from "@/lib/userStore";
 
@@ -25,7 +26,7 @@ export function useUser(): UseUserResult {
   }, []);
 
   async function saveUser(username: string) {
-    const uuid = crypto.randomUUID();
+    const uuid = generateUUID();
     await persistUser(username, uuid);
     setUser({ username, uuid });
   }

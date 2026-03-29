@@ -1,3 +1,4 @@
+import { generateUUID } from "@/lib/uuid";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, FileText } from "lucide-react";
@@ -72,7 +73,7 @@ export default function DashboardPage() {
   function handleCreate() {
     const title = newTitle.trim() || "Document sans titre";
     const doc: Doc = {
-      id: crypto.randomUUID(),
+      id: generateUUID(),
       title,
       updatedAt: Date.now(),
       role: "owner",

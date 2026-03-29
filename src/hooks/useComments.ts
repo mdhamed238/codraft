@@ -1,3 +1,4 @@
+import { generateUUID } from "@/lib/uuid";
 import { useCallback, useEffect, useState } from "react";
 import * as Y from "yjs";
 import type { CommentObject } from "@/types";
@@ -79,7 +80,7 @@ export function useComments(ydoc: Y.Doc) {
       );
       const endRel = Y.createRelativePositionFromTypeIndex(ytext, anchorEnd);
 
-      const id = crypto.randomUUID();
+      const id = generateUUID();
       const stored: StoredComment = {
         id,
         authorName: author.name,
