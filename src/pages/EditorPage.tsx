@@ -1,3 +1,4 @@
+import type { Role } from "@/types";
 import { copyToClipboard } from "@/lib/clipboard";
 import { generateUUID } from "@/lib/uuid";
 import { useParams, useNavigate } from "react-router-dom";
@@ -17,7 +18,7 @@ import PresenceBar from "@/components/PresenceBar";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { useComments } from "@/hooks/useComments";
 import CommentPanel from "@/components/CommentPanel";
-import { MessageSquare, History, Save } from "lucide-react";
+import { MessageSquare, History, Save, ArrowLeft } from "lucide-react";
 import { Button, Modal, Toast, Banner } from "@/components/ui";
 import { useAutoSnapshot } from "@/hooks/useAutoSnapshot";
 import { useVersionHistory } from "@/hooks/useVersionHistory";
@@ -87,6 +88,7 @@ export default function EditorPage() {
   const [isOwner, setIsOwner] = useState<boolean | null>(null);
   // Whether this doc is known (in IndexedDB) — for the "owner-absent" banner
   const [isKnownDoc, setIsKnownDoc] = useState(false);
+  const [savedRole, setSavedRole] = useState<Role | null>(null);
 
   const [savedPeerToken, setSavedPeerToken] = useState<string | null>(null);
   const [savedTokenLoaded, setSavedTokenLoaded] = useState(!!peerToken);
@@ -106,6 +108,9 @@ export default function EditorPage() {
     void getDocument(effectiveRoomId).then((doc) => {
       if (cancelled) return;
       setIsKnownDoc(!!doc);
+      if (doc && !doc.isOwner && doc.role !== "owner") {
+        setSavedRole(doc.role);
+      }
       const owner = peerToken
         ? false
         : doc
@@ -128,6 +133,7 @@ export default function EditorPage() {
       accessToken: shareState?.accessToken ?? null,
       accessType: shareState?.accessType ?? "view",
       peerToken: effectivePeerToken,
+      savedRole,
     },
   );
   const presence = usePresence(provider);
@@ -156,6 +162,39 @@ export default function EditorPage() {
     effectiveRoomId,
     user?.username ?? "",
   );
+  const [exitModalOpen, setExitModalOpen] = useState(false);
+  const contentAtLoadRef = useRef<string | null>(null);
+
+  // Capture content at load for unsaved changes detection
+  useEffect(() => {
+    if (!isSynced) return;
+    contentAtLoadRef.current = getContent(ydoc).toString();
+  }, [ydoc, isSynced]);
+
+  const hasUnsavedChanges = useCallback(() => {
+    if (contentAtLoadRef.current === null) return false;
+    return getContent(ydoc).toString() !== contentAtLoadRef.current;
+  }, [ydoc]);
+
+  const handleBack = useCallback(() => {
+    if (hasUnsavedChanges() && role !== "viewer") {
+      setExitModalOpen(true);
+    } else {
+      navigate("/");
+    }
+  }, [hasUnsavedChanges, role, navigate]);
+
+  // Warn on browser tab close/refresh if unsaved changes
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      if (role !== "viewer" && hasUnsavedChanges()) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [role, hasUnsavedChanges]);
 
   // Load saved peer token from IndexedDB for returning peers (no hash in URL)
   useEffect(() => {
@@ -409,6 +448,14 @@ export default function EditorPage() {
       {/* Header */}
       <header className="flex items-center justify-between bg-brand-900 px-4 py-2">
         <div className="flex min-w-0 items-center gap-4">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="shrink-0 rounded-lg p-1.5 text-white/70 hover:bg-white/10"
+            title="Retour au dashboard"
+          >
+            <ArrowLeft size={18} />
+          </button>
           <h1 className="truncate text-[17px] font-medium text-white">
             {title}
           </h1>
@@ -446,17 +493,19 @@ export default function EditorPage() {
               <Save size={16} />
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              setVersionPanelOpen((v) => !v);
-              if (!versionPanelOpen) setCommentPanelOpen(false);
-            }}
-            className="rounded-lg px-2 py-1 text-white/70 hover:bg-white/10"
-            title="Historique des versions"
-          >
-            <History size={16} />
-          </button>
+          {role !== "viewer" && (
+            <button
+              type="button"
+              onClick={() => {
+                setVersionPanelOpen((v) => !v);
+                if (!versionPanelOpen) setCommentPanelOpen(false);
+              }}
+              className="rounded-lg px-2 py-1 text-white/70 hover:bg-white/10"
+              title="Historique des versions"
+            >
+              <History size={16} />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -493,12 +542,15 @@ export default function EditorPage() {
       )}
 
       {/* Synced banner */}
-      {isOnline && isSynced && !deletedByOwner && (
-        <Banner
-          variant="synced"
-          message="Synchronisé — toutes les modifications sont sauvegardées."
-        />
-      )}
+      {isOnline &&
+        isSynced &&
+        !deletedByOwner &&
+        (isOwner || tokenStatus === "valid") && (
+          <Banner
+            variant="synced"
+            message="Synchronisé — toutes les modifications sont sauvegardées."
+          />
+        )}
 
       {/* Token validation banners for non-owners (hidden when doc is deleted) */}
       {!isOwner &&
@@ -513,7 +565,7 @@ export default function EditorPage() {
       {!isOwner &&
         !deletedByOwner &&
         tokenStatus === "owner-absent" &&
-        (isKnownDoc ? (
+        (isKnownDoc || effectivePeerToken ? (
           <Banner
             variant="unavailable"
             message="Document indisponible. En attente du propriétaire..."
@@ -539,7 +591,7 @@ export default function EditorPage() {
             </div>
             <div ref={editorRefCallback} className="flex-1 overflow-hidden" />
             {/* Floating comment bubble on selection */}
-            {role !== "viewer" && selection && (
+            {selection && (
               <button
                 type="button"
                 onClick={() => {
@@ -822,6 +874,7 @@ export default function EditorPage() {
                 void versionHistory
                   .createManualVersion(versionLabel.trim())
                   .then(() => {
+                    contentAtLoadRef.current = getContent(ydoc).toString();
                     setSaveVersionModalOpen(false);
                     setVersionLabel("");
                     setToastMessage("Version sauvegardee");
@@ -841,6 +894,43 @@ export default function EditorPage() {
           autoFocus
           className="w-full rounded-lg border border-border px-4 py-2.5 text-base outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
         />
+      </Modal>
+
+      {/* Exit confirmation modal */}
+      <Modal
+        open={exitModalOpen}
+        onClose={() => setExitModalOpen(false)}
+        title="Modifications non sauvegardees"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setExitModalOpen(false);
+                navigate("/");
+              }}
+            >
+              Quitter sans sauvegarder
+            </Button>
+            <Button
+              onClick={() => {
+                const label = `Avant depart — ${new Date().toLocaleString("fr-FR")}`;
+                void versionHistory.createManualVersion(label).then(() => {
+                  contentAtLoadRef.current = getContent(ydoc).toString();
+                  setExitModalOpen(false);
+                  navigate("/");
+                });
+              }}
+            >
+              Sauvegarder et quitter
+            </Button>
+          </>
+        }
+      >
+        <p className="text-base text-gray-900">
+          Vous avez des modifications depuis votre derniere sauvegarde de
+          version. Voulez-vous sauvegarder avant de quitter ?
+        </p>
       </Modal>
 
       {toastMessage && (
