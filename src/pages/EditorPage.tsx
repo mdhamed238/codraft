@@ -1,3 +1,4 @@
+import { copyToClipboard } from "@/lib/clipboard";
 import { generateUUID } from "@/lib/uuid";
 import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -637,7 +638,7 @@ export default function EditorPage() {
                 if (!shareState) return;
                 try {
                   setCopyLoading(true);
-                  await navigator.clipboard.writeText(shareLink);
+                  copyToClipboard(shareLink);
                   setToastMessage("Lien copié");
                 } finally {
                   setCopyLoading(false);
