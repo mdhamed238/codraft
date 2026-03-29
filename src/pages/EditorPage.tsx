@@ -1,7 +1,7 @@
 import { copyToClipboard } from "@/lib/clipboard";
 import { generateUUID } from "@/lib/uuid";
 import { useParams, useNavigate } from "react-router-dom";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EditorView, basicSetup } from "codemirror";
 import { EditorState } from "@codemirror/state";
 import { markdown } from "@codemirror/lang-markdown";
@@ -17,8 +17,12 @@ import PresenceBar from "@/components/PresenceBar";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { useComments } from "@/hooks/useComments";
 import CommentPanel from "@/components/CommentPanel";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare, History, Save } from "lucide-react";
 import { Button, Modal, Toast, Banner } from "@/components/ui";
+import { useAutoSnapshot } from "@/hooks/useAutoSnapshot";
+import { useVersionHistory } from "@/hooks/useVersionHistory";
+import VersionHistoryPanel from "@/components/VersionHistoryPanel";
+import { getContent } from "@/lib/yjs";
 import {
   getDocumentAccess,
   saveDocumentAccess,
@@ -30,6 +34,7 @@ import {
   markDocumentDeleted,
   purgeLocalDocument,
 } from "@/lib/yjs";
+import { deleteVersionsByDoc } from "@/lib/versionStore";
 import {
   getDocument,
   saveDocument,
@@ -67,7 +72,10 @@ async function upsertSharedDoc(
 export default function EditorPage() {
   const { roomId } = useParams<{ roomId: string }>();
   const navigate = useNavigate();
-  const editorRef = useRef<HTMLDivElement>(null);
+  const [editorEl, setEditorEl] = useState<HTMLDivElement | null>(null);
+  const editorRefCallback = useCallback((node: HTMLDivElement | null) => {
+    setEditorEl(node);
+  }, []);
   const viewRef = useRef<EditorView | null>(null);
   const [html, setHtml] = useState("");
   const [title, setTitle] = useState("CoDraft");
@@ -137,6 +145,18 @@ export default function EditorPage() {
     to: number;
   } | null>(null);
 
+  // Version history
+  const [versionPanelOpen, setVersionPanelOpen] = useState(false);
+  const [saveVersionModalOpen, setSaveVersionModalOpen] = useState(false);
+  const [versionLabel, setVersionLabel] = useState("");
+  const canAutoSnapshot = isSynced && (role === "owner" || role === "editor");
+  useAutoSnapshot(ydoc, effectiveRoomId, user?.username ?? "", canAutoSnapshot);
+  const versionHistory = useVersionHistory(
+    ydoc,
+    effectiveRoomId,
+    user?.username ?? "",
+  );
+
   // Load saved peer token from IndexedDB for returning peers (no hash in URL)
   useEffect(() => {
     if (isOwner === null || isOwner || peerToken) return;
@@ -192,6 +212,7 @@ export default function EditorPage() {
       setTimeout(() => {
         void purgeLocalDocument(effectiveRoomId);
         void deleteDocumentAccess(effectiveRoomId);
+        void deleteVersionsByDoc(effectiveRoomId);
         navigate("/");
       }, 3000);
     };
@@ -215,6 +236,7 @@ export default function EditorPage() {
     setTimeout(() => {
       void purgeLocalDocument(effectiveRoomId);
       void deleteDocumentAccess(effectiveRoomId);
+      void deleteVersionsByDoc(effectiveRoomId);
       navigate("/");
     }, 500);
   }
@@ -320,12 +342,12 @@ export default function EditorPage() {
 
   // Create CodeMirror editor
   useEffect(() => {
-    if (!editorRef.current || !provider || isLoading) return;
+    if (!editorEl || !provider || isLoading) return;
     const ytext = ydoc.getText("content");
     const isReadonly = role === "viewer";
 
-    const view = new EditorView({
-      parent: editorRef.current,
+    const state = EditorState.create({
+      doc: ytext.toString(),
       extensions: [
         basicSetup,
         markdown(),
@@ -366,11 +388,13 @@ export default function EditorPage() {
       ],
     });
 
+    const view = new EditorView({ state, parent: editorEl });
+
     viewRef.current = view;
     return () => {
       view.destroy();
     };
-  }, [ydoc, provider, role, isLoading]);
+  }, [editorEl, ydoc, provider, role, isLoading]);
 
   if (isLoading || isOwner === null) {
     return (
@@ -412,9 +436,33 @@ export default function EditorPage() {
               Supprimer
             </Button>
           )}
+          {role !== "viewer" && (
+            <button
+              type="button"
+              onClick={() => setSaveVersionModalOpen(true)}
+              className="rounded-lg px-2 py-1 text-white/70 hover:bg-white/10"
+              title="Sauvegarder une version"
+            >
+              <Save size={16} />
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setCommentPanelOpen((v) => !v)}
+            onClick={() => {
+              setVersionPanelOpen((v) => !v);
+              if (!versionPanelOpen) setCommentPanelOpen(false);
+            }}
+            className="rounded-lg px-2 py-1 text-white/70 hover:bg-white/10"
+            title="Historique des versions"
+          >
+            <History size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCommentPanelOpen((v) => !v);
+              if (!commentPanelOpen) setVersionPanelOpen(false);
+            }}
             className="relative rounded-lg px-2 py-1 text-base text-white/70 hover:bg-white/10"
           >
             <MessageSquare size={16} />
@@ -482,14 +530,14 @@ export default function EditorPage() {
         <div className="flex flex-1 overflow-hidden">
           {/* Left — CodeMirror source */}
           <div
-            className={`relative flex flex-col overflow-hidden ${commentPanelOpen ? "w-1/3" : "w-1/2"}`}
+            className={`relative flex flex-col overflow-hidden ${commentPanelOpen || versionPanelOpen ? "w-1/3" : "w-1/2"}`}
           >
             <div className="shrink-0 border-b border-border px-4 py-1.5">
               <span className="text-[13px] text-[#a0a0a0]">
                 Markdown (source)
               </span>
             </div>
-            <div ref={editorRef} className="flex-1 overflow-hidden" />
+            <div ref={editorRefCallback} className="flex-1 overflow-hidden" />
             {/* Floating comment bubble on selection */}
             {role !== "viewer" && selection && (
               <button
@@ -510,7 +558,7 @@ export default function EditorPage() {
 
           {/* Center — Rendered preview */}
           <div
-            className={`flex flex-col overflow-hidden ${commentPanelOpen ? "w-1/3" : "w-1/2"}`}
+            className={`flex flex-col overflow-hidden ${commentPanelOpen || versionPanelOpen ? "w-1/3" : "w-1/2"}`}
           >
             <div className="shrink-0 border-b border-border px-4 py-1.5">
               <span className="text-[13px] text-[#a0a0a0]">
@@ -538,6 +586,26 @@ export default function EditorPage() {
                 role={role}
                 onDelete={deleteComment}
                 onToggleResolved={toggleResolved}
+              />
+            </div>
+          )}
+
+          {/* Right — Version history panel */}
+          {versionPanelOpen && (
+            <div className="flex w-1/3 flex-col overflow-hidden border-l border-border">
+              <div className="shrink-0 border-b border-border px-3 py-2">
+                <span className="text-[15px] font-medium text-gray-900">
+                  Historique des versions
+                </span>
+              </div>
+              <VersionHistoryPanel
+                versions={versionHistory.versions}
+                loading={versionHistory.loading}
+                onRefresh={versionHistory.refresh}
+                onDelete={versionHistory.deleteVersion}
+                onPreview={versionHistory.previewVersion}
+                onRollback={versionHistory.rollback}
+                currentContent={getContent(ydoc).toString()}
               />
             </div>
           )}
@@ -727,6 +795,52 @@ export default function EditorPage() {
             className="w-full rounded-lg border border-border px-4 py-2.5 text-base outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
           />
         </div>
+      </Modal>
+
+      {/* Manual version save modal */}
+      <Modal
+        open={saveVersionModalOpen}
+        onClose={() => {
+          setSaveVersionModalOpen(false);
+          setVersionLabel("");
+        }}
+        title="Sauvegarder une version"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setSaveVersionModalOpen(false);
+                setVersionLabel("");
+              }}
+            >
+              Annuler
+            </Button>
+            <Button
+              disabled={!versionLabel.trim()}
+              onClick={() => {
+                void versionHistory
+                  .createManualVersion(versionLabel.trim())
+                  .then(() => {
+                    setSaveVersionModalOpen(false);
+                    setVersionLabel("");
+                    setToastMessage("Version sauvegardee");
+                  });
+              }}
+            >
+              Sauvegarder
+            </Button>
+          </>
+        }
+      >
+        <input
+          type="text"
+          value={versionLabel}
+          onChange={(e) => setVersionLabel(e.target.value)}
+          placeholder="Nom de la version..."
+          autoFocus
+          className="w-full rounded-lg border border-border px-4 py-2.5 text-base outline-none focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+        />
       </Modal>
 
       {toastMessage && (
