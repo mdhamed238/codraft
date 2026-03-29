@@ -1,73 +1,119 @@
-# React + TypeScript + Vite
+# CoDraft
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Un éditeur Markdown collaboratif en temps réel, fonctionnant entièrement dans le navigateur — sans inscription requise.
 
-Currently, two official plugins are available:
+Plusieurs utilisateurs peuvent co-éditer des documents simultanément grâce à une synchronisation pair-à-pair basée sur les CRDTs Yjs et WebRTC. Les documents sont persistés localement via IndexedDB.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Fonctionnalités
 
-## React Compiler
+- **Collaboration en temps réel** — Fusion sans conflit des modifications via Yjs, synchronisée par WebRTC
+- **Sans compte** — Il suffit d'entrer un pseudo pour commencer à écrire ou partager
+- **Éditeur Markdown** — CodeMirror 6 avec support du GitHub Flavored Markdown et prévisualisation HTML en direct
+- **Présence des utilisateurs** — Visualisez qui édite grâce à des indicateurs colorés
+- **Commentaires** — Commentaires inline avec suivi de résolution
+- **Historique des versions** — Snapshots automatiques, sauvegardes manuelles, vue diff et restauration en un clic
+- **Export** — Téléchargement des documents en Markdown, HTML ou PDF
+- **Rôles** — Contrôle d'accès Propriétaire / Éditeur / Lecteur via des tokens partageables
+- **Mode hors-ligne** — Persistance locale via IndexedDB ; les modifications se synchronisent à la reconnexion
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Stack technique
 
-## Expanding the ESLint configuration
+| Couche | Technologie |
+|---|---|
+| Framework | React 19 + TypeScript |
+| Build | Vite 8 |
+| Styles | Tailwind CSS 4 |
+| Éditeur | CodeMirror 6 |
+| Synchronisation | Yjs + y-webrtc + y-codemirror.next |
+| Persistance | y-indexeddb (IndexedDB) |
+| Markdown | remark + remark-gfm + remark-html |
+| Routage | React Router DOM 7 |
+| Tests | Vitest |
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Démarrage
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+### Prérequis
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+- Node.js 22+
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### Installation
+
+```bash
+npm install
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+### Configuration
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+cp .env.example .env
 ```
+
+| Variable | Description | Valeur par défaut (dev) |
+|---|---|---|
+| `VITE_SIGNALING_URL` | URL du serveur de signalisation WebRTC | `ws://localhost:4444` |
+
+### Lancer (développement)
+
+Démarrer l'application et le serveur de signalisation dans deux terminaux :
+
+```bash
+# Terminal 1 — frontend
+npm run dev
+
+# Terminal 2 — serveur de signalisation WebRTC
+npm run signaling
+```
+
+L'application est accessible sur `http://localhost:5173/codraft/`.
+
+### Build (production)
+
+```bash
+npm run build
+```
+
+Le résultat est généré dans `./dist/`.
+
+## Scripts disponibles
+
+| Commande | Description |
+|---|---|
+| `npm run dev` | Démarrer le serveur de développement Vite |
+| `npm run signaling` | Démarrer le serveur de signalisation y-webrtc |
+| `npm run build` | Vérification TypeScript + build de production |
+| `npm run preview` | Prévisualiser le build de production |
+| `npm run lint` | Lancer ESLint |
+| `npm run format` | Formater les sources avec Prettier |
+| `npm run format:check` | Vérifier le formatage sans modifier |
+| `npm run test` | Lancer la suite de tests |
+
+## Structure du projet
+
+```
+src/
+├── pages/          # WelcomePage, DashboardPage, EditorPage
+├── components/     # PresenceBar, CommentPanel, VersionHistoryPanel, composants UI
+├── hooks/          # useYDoc, usePresence, useComments, useVersionHistory, ...
+├── lib/            # Configuration Yjs, stores IndexedDB, markdown, export, utilitaires
+├── types/          # Types TypeScript partagés
+├── App.tsx         # Routeur et wrapper d'authentification
+└── main.tsx        # Point d'entrée
+_docs/
+└── DESIGN.md       # Documentation du système de design
+```
+
+## Fonctionnement
+
+1. L'utilisateur accède à l'application, entre un pseudo et arrive sur le tableau de bord.
+2. La création d'un document génère un identifiant de room unique et un token propriétaire stockés dans IndexedDB.
+3. Le partage de l'URL de la room (avec un token éditeur ou lecteur) permet aux autres de rejoindre via WebRTC.
+4. Chaque pair fait tourner un CRDT Yjs qui fusionne les modifications sans conflit — aucune base de données serveur n'est nécessaire.
+5. Le serveur de signalisation sert uniquement à établir la connexion WebRTC initiale ; les données du document ne le traversent jamais.
+
+## Données et confidentialité
+
+Toutes les données des documents sont stockées dans l'**IndexedDB du navigateur**. Rien n'est envoyé à un serveur, à l'exception de la poignée de main de signalisation WebRTC. Vider les données du navigateur supprimera vos documents.
+
+## CI/CD
+
+Le pipeline GitLab exécute lint → test → build → déploiement à chaque push. Le déploiement sur le serveur de production est déclenché automatiquement depuis la branche `develop`.
