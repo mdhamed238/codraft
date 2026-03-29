@@ -772,7 +772,10 @@ export default function EditorPage() {
             data-print-content
             className={`flex flex-col overflow-hidden ${commentPanelOpen || versionPanelOpen ? "w-1/3" : "w-1/2"}`}
           >
-            <div data-print-hide className="shrink-0 border-b border-border px-4 py-1.5">
+            <div
+              data-print-hide
+              className="shrink-0 border-b border-border px-4 py-1.5"
+            >
               <span className="text-[13px] text-[#a0a0a0]">
                 Rendu (preview)
               </span>
