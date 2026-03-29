@@ -18,12 +18,20 @@ import PresenceBar from "@/components/PresenceBar";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { useComments } from "@/hooks/useComments";
 import CommentPanel from "@/components/CommentPanel";
-import { MessageSquare, History, Save, ArrowLeft } from "lucide-react";
+import {
+  MessageSquare,
+  History,
+  Save,
+  ArrowLeft,
+  Download,
+} from "lucide-react";
 import { Button, Modal, Toast, Banner } from "@/components/ui";
 import { useAutoSnapshot } from "@/hooks/useAutoSnapshot";
 import { useVersionHistory } from "@/hooks/useVersionHistory";
 import VersionHistoryPanel from "@/components/VersionHistoryPanel";
 import { getContent } from "@/lib/yjs";
+import { exportMarkdown, exportHtml, exportPdf } from "@/lib/export";
+import { useClickOutside } from "@/hooks/useClickOutside";
 import {
   getDocumentAccess,
   saveDocumentAccess,
@@ -79,6 +87,7 @@ export default function EditorPage() {
   }, []);
   const viewRef = useRef<EditorView | null>(null);
   const [html, setHtml] = useState("");
+  const [content, setContent] = useState("");
   const [title, setTitle] = useState("CoDraft");
   const { user, isLoading } = useUser();
   const effectiveRoomId = roomId ?? "default";
@@ -152,6 +161,10 @@ export default function EditorPage() {
   } | null>(null);
 
   // Version history
+  const [exportOpen, setExportOpen] = useState(false);
+  const exportRef = useRef<HTMLDivElement>(null);
+  useClickOutside(exportRef, () => setExportOpen(false));
+
   const [versionPanelOpen, setVersionPanelOpen] = useState(false);
   const [saveVersionModalOpen, setSaveVersionModalOpen] = useState(false);
   const [versionLabel, setVersionLabel] = useState("");
@@ -344,9 +357,10 @@ export default function EditorPage() {
     const ytext = ydoc.getText("content");
 
     const update = () => {
-      const content = ytext.toString();
-      setHtml(renderMarkdown(content));
-      setTitle(extractTitle(content));
+      const raw = ytext.toString();
+      setContent(raw);
+      setHtml(renderMarkdown(raw));
+      setTitle(extractTitle(raw));
     };
 
     ytext.observe(update);
@@ -435,6 +449,19 @@ export default function EditorPage() {
     };
   }, [editorEl, ydoc, provider, role, isLoading]);
 
+  const { wordCount } = useMemo(() => {
+    const stripped = content
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/`[^`]*`/g, " ")
+      .replace(/!\[.*?\]\(.*?\)/g, " ")
+      .replace(/\[.*?\]\(.*?\)/g, " ")
+      .replace(/[#*_~>|]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    const wc = stripped.length === 0 ? 0 : stripped.split(" ").length;
+    return { wordCount: wc };
+  }, [content]);
+
   if (isLoading || isOwner === null) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -506,6 +533,63 @@ export default function EditorPage() {
               <History size={16} />
             </button>
           )}
+          {/* Export dropdown */}
+          <div ref={exportRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setExportOpen((v) => !v)}
+              className="rounded-lg px-2 py-1 text-white/70 hover:bg-white/10"
+              title="Exporter"
+            >
+              <Download size={16} />
+            </button>
+            {exportOpen && (
+              <div className="absolute right-0 top-full z-50 mt-2 w-44 rounded-xl border border-gray-200 bg-white shadow-lg py-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    exportMarkdown(ydoc.getText("content").toString(), title);
+                    setExportOpen(false);
+                  }}
+                  className="w-full px-4 py-2 text-left text-[14px] text-gray-700 hover:bg-gray-50"
+                >
+                  Markdown (.md)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    exportHtml(html, title);
+                    setExportOpen(false);
+                  }}
+                  className="w-full px-4 py-2 text-left text-[14px] text-gray-700 hover:bg-gray-50"
+                >
+                  HTML (.html)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExportOpen(false);
+                    exportPdf();
+                  }}
+                  className="w-full px-4 py-2 text-left text-[14px] text-gray-700 hover:bg-gray-50"
+                >
+                  PDF (imprimer)
+                </button>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setVersionPanelOpen((v) => !v);
+              if (!versionPanelOpen) setCommentPanelOpen(false);
+            }}
+            className="rounded-lg px-2 py-1 text-white/70 hover:bg-white/10"
+            title="Historique des versions"
+          >
+            <History size={16} />
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -582,6 +666,7 @@ export default function EditorPage() {
         <div className="flex flex-1 overflow-hidden">
           {/* Left — CodeMirror source */}
           <div
+            data-print-hide
             className={`relative flex flex-col overflow-hidden ${commentPanelOpen || versionPanelOpen ? "w-1/3" : "w-1/2"}`}
           >
             <div className="shrink-0 border-b border-border px-4 py-1.5">
@@ -590,6 +675,11 @@ export default function EditorPage() {
               </span>
             </div>
             <div ref={editorRefCallback} className="flex-1 overflow-hidden" />
+            {content.length > 0 && (
+              <div className="shrink-0 border-t border-border px-4 py-1 text-[12px] text-[#a0a0a0] select-none">
+                {wordCount} mot{wordCount !== 1 ? "s" : ""}
+              </div>
+            )}
             {/* Floating comment bubble on selection */}
             {selection && (
               <button
@@ -606,10 +696,11 @@ export default function EditorPage() {
           </div>
 
           {/* Divider */}
-          <div className="w-[5px] shrink-0 bg-border" />
+          <div data-print-hide className="w-[5px] shrink-0 bg-border" />
 
           {/* Center — Rendered preview */}
           <div
+            data-print-content
             className={`flex flex-col overflow-hidden ${commentPanelOpen || versionPanelOpen ? "w-1/3" : "w-1/2"}`}
           >
             <div className="shrink-0 border-b border-border px-4 py-1.5">
@@ -625,7 +716,10 @@ export default function EditorPage() {
 
           {/* Right — Comment panel */}
           {commentPanelOpen && (
-            <div className="w-1/3 overflow-hidden border-l border-border">
+            <div
+              data-print-hide
+              className="w-1/3 overflow-hidden border-l border-border"
+            >
               <div className="flex items-center justify-between border-b border-border px-3 py-2">
                 <span className="text-[15px] font-medium text-gray-900">
                   Commentaires
@@ -644,7 +738,10 @@ export default function EditorPage() {
 
           {/* Right — Version history panel */}
           {versionPanelOpen && (
-            <div className="flex w-1/3 flex-col overflow-hidden border-l border-border">
+            <div
+              data-print-hide
+              className="flex w-1/3 flex-col overflow-hidden border-l border-border"
+            >
               <div className="shrink-0 border-b border-border px-3 py-2">
                 <span className="text-[15px] font-medium text-gray-900">
                   Historique des versions
