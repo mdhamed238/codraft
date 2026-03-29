@@ -30,17 +30,11 @@ import {
   markDocumentDeleted,
   purgeLocalDocument,
 } from "@/lib/yjs";
-
-const DOCS_STORE_KEY = "codraft-docs";
-
-interface StoredDoc {
-  id: string;
-  title: string;
-  updatedAt: number;
-  role: "owner" | "editor" | "viewer";
-  isOwner?: boolean;
-  participants?: string[];
-}
+import {
+  getDocument,
+  saveDocument,
+  deleteDocumentRecord,
+} from "@/lib/documentStore";
 
 function parsePeerTokenFromHash(): string | null {
   const rawHash = window.location.hash.replace(/^#/, "");
@@ -50,68 +44,24 @@ function parsePeerTokenFromHash(): string | null {
   return token && token.trim() ? token : null;
 }
 
-function isOwnerDocument(roomId: string): boolean {
-  try {
-    const docsRaw = localStorage.getItem(DOCS_STORE_KEY);
-    const docs = docsRaw
-      ? (JSON.parse(docsRaw) as Array<Record<string, unknown>>)
-      : [];
-    const current = docs.find((d) => d.id === roomId);
-    if (!current) return false;
-    return current.isOwner === true || current.role === "owner";
-  } catch {
-    return false;
-  }
-}
-
-function getStoredDocs(): StoredDoc[] {
-  try {
-    return JSON.parse(
-      localStorage.getItem(DOCS_STORE_KEY) ?? "[]",
-    ) as StoredDoc[];
-  } catch {
-    return [];
-  }
-}
-
-function isKnownDoc(roomId: string): boolean {
-  return getStoredDocs().some((d) => d.id === roomId);
-}
-
-function saveStoredDocs(docs: StoredDoc[]): void {
-  localStorage.setItem(DOCS_STORE_KEY, JSON.stringify(docs));
-}
-
-function upsertSharedDoc(roomId: string, role: "editor" | "viewer"): void {
-  const docs = getStoredDocs();
-  const existing = docs.find((d) => d.id === roomId);
+async function upsertSharedDoc(
+  roomId: string,
+  role: "editor" | "viewer",
+): Promise<void> {
+  const existing = await getDocument(roomId);
   const now = Date.now();
-
   if (existing) {
-    const updated = docs.map((d) =>
-      d.id === roomId
-        ? {
-            ...d,
-            updatedAt: now,
-            role,
-            isOwner: false,
-          }
-        : d,
-    );
-    saveStoredDocs(updated);
-    return;
-  }
-
-  saveStoredDocs([
-    {
+    await saveDocument({ ...existing, updatedAt: now, role, isOwner: false });
+  } else {
+    await saveDocument({
       id: roomId,
       title: `Document partagé (${roomId.slice(0, 8)})`,
-      updatedAt: now,
-      role,
       isOwner: false,
-    },
-    ...docs,
-  ]);
+      role,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
 }
 
 export default function EditorPage() {
@@ -123,15 +73,15 @@ export default function EditorPage() {
   const [title, setTitle] = useState("CoDraft");
   const { user, isLoading } = useUser();
   const effectiveRoomId = roomId ?? "default";
-  const isOwner = useMemo(
-    () => isOwnerDocument(effectiveRoomId),
-    [effectiveRoomId],
-  );
   const peerToken = useMemo(() => parsePeerTokenFromHash(), []);
+
+  // isOwner loaded asynchronously from IndexedDB (null = loading)
+  const [isOwner, setIsOwner] = useState<boolean | null>(null);
+  // Whether this doc is known (in IndexedDB) — for the "owner-absent" banner
+  const [isKnownDoc, setIsKnownDoc] = useState(false);
+
   const [savedPeerToken, setSavedPeerToken] = useState<string | null>(null);
-  const [savedTokenLoaded, setSavedTokenLoaded] = useState(
-    !!peerToken || isOwner,
-  );
+  const [savedTokenLoaded, setSavedTokenLoaded] = useState(!!peerToken);
   const effectivePeerToken = peerToken ?? savedPeerToken;
   const [shareState, setShareState] = useState<DocumentAccess | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
@@ -142,10 +92,29 @@ export default function EditorPage() {
   const isOnline = useNetworkStatus();
   const prevOnlineRef = useRef(true);
 
+  // Load isOwner and isKnownDoc from IndexedDB
+  useEffect(() => {
+    let cancelled = false;
+    void getDocument(effectiveRoomId).then((doc) => {
+      if (cancelled) return;
+      setIsKnownDoc(!!doc);
+      const owner = peerToken
+        ? false
+        : doc
+          ? (doc.isOwner ?? doc.role === "owner")
+          : false;
+      setIsOwner(owner);
+      if (owner) setSavedTokenLoaded(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveRoomId, peerToken]);
+
   const { ydoc, provider, isSynced, role, tokenStatus } = useYDoc(
     effectiveRoomId,
     {
-      isOwner,
+      isOwner: isOwner ?? false,
       userName: user?.username ?? "",
       userUUID: user?.uuid ?? "",
       accessToken: shareState?.accessToken ?? null,
@@ -170,7 +139,7 @@ export default function EditorPage() {
 
   // Load saved peer token from IndexedDB for returning peers (no hash in URL)
   useEffect(() => {
-    if (isOwner || peerToken) return;
+    if (isOwner === null || isOwner || peerToken) return;
     let cancelled = false;
     void getDocumentAccess(effectiveRoomId).then((saved) => {
       if (cancelled) return;
@@ -184,15 +153,21 @@ export default function EditorPage() {
 
   // Add shared doc to dashboard only after successful token validation
   useEffect(() => {
-    if (!effectiveRoomId || isOwner) return;
+    if (!effectiveRoomId || isOwner === null || isOwner) return;
     if (tokenStatus !== "valid") return;
     if (role !== "editor" && role !== "viewer") return;
-    upsertSharedDoc(effectiveRoomId, role);
+    void upsertSharedDoc(effectiveRoomId, role).then(() => setIsKnownDoc(true));
   }, [effectiveRoomId, isOwner, role, tokenStatus]);
 
   // Persist peer token to IndexedDB for future rejoins
   useEffect(() => {
-    if (isOwner || tokenStatus !== "valid" || !effectivePeerToken) return;
+    if (
+      isOwner === null ||
+      isOwner ||
+      tokenStatus !== "valid" ||
+      !effectivePeerToken
+    )
+      return;
     void saveDocumentAccess(effectiveRoomId, {
       accessToken: effectivePeerToken,
       accessType: role === "editor" ? "edit" : "view",
@@ -209,12 +184,11 @@ export default function EditorPage() {
 
   // Peers: detect deletion (initial state + live changes), show banner, then redirect
   useEffect(() => {
-    if (isOwner || deletedByOwner) return;
+    if (isOwner === null || isOwner || deletedByOwner) return;
     const meta = ydoc.getMap("meta");
     const onDeleted = () => {
       setDeletedByOwner(true);
-      const docs = getStoredDocs().filter((d) => d.id !== effectiveRoomId);
-      saveStoredDocs(docs);
+      void deleteDocumentRecord(effectiveRoomId);
       setTimeout(() => {
         void purgeLocalDocument(effectiveRoomId);
         void deleteDocumentAccess(effectiveRoomId);
@@ -234,11 +208,10 @@ export default function EditorPage() {
     return () => meta.unobserve(handler);
   }, [ydoc, isOwner, isSynced, navigate, effectiveRoomId, deletedByOwner]);
 
-  function handleOwnerDelete() {
+  async function handleOwnerDelete() {
     setDeleteModalOpen(false);
     markDocumentDeleted(ydoc);
-    const docs = getStoredDocs().filter((d) => d.id !== effectiveRoomId);
-    saveStoredDocs(docs);
+    await deleteDocumentRecord(effectiveRoomId);
     setTimeout(() => {
       void purgeLocalDocument(effectiveRoomId);
       void deleteDocumentAccess(effectiveRoomId);
@@ -247,7 +220,7 @@ export default function EditorPage() {
   }
 
   useEffect(() => {
-    if (!isOwner) return;
+    if (isOwner === null || !isOwner) return;
     let cancelled = false;
     void getDocumentAccess(effectiveRoomId).then((saved) => {
       if (cancelled) return;
@@ -272,37 +245,38 @@ export default function EditorPage() {
     return `${window.location.origin}${window.location.pathname}#room=${effectiveRoomId}&token=${shareState.accessToken}`;
   }, [effectiveRoomId, shareState]);
 
-  // Persist H1 title back to localStorage so the dashboard card stays in sync
+  // Persist H1 title back to IndexedDB so the dashboard card stays in sync
   useEffect(() => {
     if (!effectiveRoomId || title === "CoDraft") return;
-    const docs = getStoredDocs();
-    const idx = docs.findIndex((d) => d.id === effectiveRoomId);
-    if (idx === -1) return;
-    if (docs[idx].title === title) return;
-    saveStoredDocs(
-      docs.map((d, i) =>
-        i === idx ? { ...d, title, updatedAt: Date.now() } : d,
-      ),
-    );
+    let cancelled = false;
+    void getDocument(effectiveRoomId).then((doc) => {
+      if (cancelled || !doc || doc.title === title) return;
+      void saveDocument({ ...doc, title, updatedAt: Date.now() });
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [title, effectiveRoomId]);
 
-  // Accumulate known participants in localStorage for the dashboard card
+  // Accumulate known participants in IndexedDB for the dashboard card
   useEffect(() => {
     if (!effectiveRoomId || presence.length === 0) return;
     const names = presence.map((p) => p.user.name);
-    const docs = getStoredDocs();
-    const idx = docs.findIndex((d) => d.id === effectiveRoomId);
-    if (idx === -1) return;
-    const existing = docs[idx].participants ?? [];
-    const merged = Array.from(new Set([...existing, ...names]));
-    if (
-      merged.length === existing.length &&
-      merged.every((n) => existing.includes(n))
-    )
-      return;
-    saveStoredDocs(
-      docs.map((d, i) => (i === idx ? { ...d, participants: merged } : d)),
-    );
+    let cancelled = false;
+    void getDocument(effectiveRoomId).then((doc) => {
+      if (cancelled || !doc) return;
+      const existing = doc.participants ?? [];
+      const merged = Array.from(new Set([...existing, ...names]));
+      if (
+        merged.length === existing.length &&
+        merged.every((n) => existing.includes(n))
+      )
+        return;
+      void saveDocument({ ...doc, participants: merged });
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [presence, effectiveRoomId]);
 
   useEffect(() => {
@@ -398,7 +372,7 @@ export default function EditorPage() {
     };
   }, [ydoc, provider, role, isLoading]);
 
-  if (isLoading) {
+  if (isLoading || isOwner === null) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <span className="text-gray-400">Chargement…</span>
@@ -491,7 +465,7 @@ export default function EditorPage() {
       {!isOwner &&
         !deletedByOwner &&
         tokenStatus === "owner-absent" &&
-        (isKnownDoc(effectiveRoomId) ? (
+        (isKnownDoc ? (
           <Banner
             variant="unavailable"
             message="Document indisponible. En attente du propriétaire..."

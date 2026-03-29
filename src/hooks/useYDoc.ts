@@ -41,10 +41,11 @@ export function useYDoc(
   const providerRef = useRef<WebrtcProvider | null>(null);
   const listenersRef = useRef(new Set<() => void>());
   const [isSynced, setIsSynced] = useState(false);
-  const [role, setRole] = useState<Role>(isOwner ? "owner" : "viewer");
-  const [tokenStatus, setTokenStatus] = useState<TokenStatus>(
-    isOwner ? "valid" : "pending",
-  );
+  const [peerRole, setPeerRole] = useState<Role>("viewer");
+  const [peerTokenStatus, setPeerTokenStatus] =
+    useState<TokenStatus>("pending");
+  const role: Role = isOwner ? "owner" : peerRole;
+  const tokenStatus: TokenStatus = isOwner ? "valid" : peerTokenStatus;
   const [peers, setPeers] = useState<UserAwareness[]>([]);
 
   const subscribe = (callback: () => void) => {
@@ -94,13 +95,13 @@ export function useYDoc(
     const unsub = onAwarenessChange(provider, () => {
       const result = resolveRole(provider, peerToken ?? null);
       if (result.status === "valid") {
-        setRole(result.role);
-        setTokenStatus("valid");
+        setPeerRole(result.role);
+        setPeerTokenStatus("valid");
         setPeerAwareness(provider, user, result.role);
       } else if (result.status === "invalid-token") {
-        setTokenStatus("invalid-token");
+        setPeerTokenStatus("invalid-token");
       } else {
-        setTokenStatus("owner-absent");
+        setPeerTokenStatus("owner-absent");
       }
     });
     return unsub;
