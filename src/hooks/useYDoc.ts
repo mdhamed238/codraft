@@ -110,7 +110,7 @@ export function useYDoc(
         }
       : undefined;
 
-    const unsub = onAwarenessChange(provider, () => {
+    const handleAwareness = () => {
       const result = resolveRole(provider, peerToken ?? null);
       if (result.status === "valid") {
         validatedRef.current = true;
@@ -127,17 +127,18 @@ export function useYDoc(
         validatedRef.current = false;
         setPeerTokenStatus("invalid-token");
       } else if (validatedRef.current) {
-        // Owner left but peer was already validated this session — keep current role
         setPeerTokenStatus("valid");
       } else if (savedRole) {
-        // Returning peer with saved role from previous session
         setPeerRole(savedRole);
         setPeerTokenStatus("valid");
         setPeerAwareness(provider, user, savedRole, relay);
       } else {
         setPeerTokenStatus("owner-absent");
       }
-    });
+    };
+    const unsub = onAwarenessChange(provider, handleAwareness);
+    // Check current state immediately (don't wait for a change event)
+    handleAwareness();
     return unsub;
   }, [
     provider,

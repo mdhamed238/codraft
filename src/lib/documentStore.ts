@@ -11,6 +11,7 @@ export interface DocRecord {
   createdAt: number;
   updatedAt: number;
   participants?: string[];
+  deletedAt?: number;
 }
 
 function openDB(): Promise<IDBDatabase> {

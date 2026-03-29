@@ -343,13 +343,14 @@ export default function EditorPage() {
   async function handleOwnerDelete() {
     setDeleteModalOpen(false);
     markDocumentDeleted(ydoc);
-    await deleteDocumentRecord(effectiveRoomId);
-    setTimeout(() => {
-      void purgeLocalDocument(effectiveRoomId);
-      void deleteDocumentAccess(effectiveRoomId);
-      void deleteVersionsByDoc(effectiveRoomId);
-      navigate("/");
-    }, 500);
+    // Mark DocRecord as deleted (keep Y.Doc for P2P propagation)
+    const docRecord = await getDocument(effectiveRoomId);
+    if (docRecord) {
+      await saveDocument({ ...docRecord, deletedAt: Date.now() });
+    }
+    void deleteDocumentAccess(effectiveRoomId);
+    void deleteVersionsByDoc(effectiveRoomId);
+    setTimeout(() => navigate("/"), 500);
   }
 
   useEffect(() => {

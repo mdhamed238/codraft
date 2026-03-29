@@ -9,7 +9,14 @@ import {
   setDataWarningShown,
   deleteDocumentAccess,
 } from "@/lib/userStore";
-import { deleteDocument, purgeLocalDocument } from "@/lib/yjs";
+import {
+  createYDoc,
+  createWebRTCProvider,
+  createIndexedDBProvider,
+  isDocumentDeleted,
+  deleteDocument,
+  purgeLocalDocument,
+} from "@/lib/yjs";
 import { deleteVersionsByDoc } from "@/lib/versionStore";
 import {
   getDocumentList,
@@ -49,17 +56,103 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const providers: Array<{ destroy: () => void }> = [];
+
     void Promise.all([getDocumentList(), getDataWarningShown()]).then(
       ([list, shown]) => {
         if (cancelled) return;
-        setDocs(list);
+
+        // Separate active docs from deleted owner docs
+        const activeDocs = list.filter((d) => !d.deletedAt);
+        const ownerDeletedDocs = list.filter((d) => d.deletedAt && d.isOwner);
+
+        setDocs(activeDocs);
         setWarningAlreadyShown(shown);
-        // Show banner for returning users who have docs but never saw the warning
-        if (!shown && list.length > 0) setShowBanner(true);
+        if (!shown && activeDocs.length > 0) setShowBanner(true);
+
+        // Owner's deleted docs: broadcast deletion via WebRTC for offline peers
+        for (const doc of ownerDeletedDocs) {
+          const ydoc = createYDoc();
+          const persistence = createIndexedDBProvider(ydoc, doc.id);
+          persistence.whenSynced.then(() => {
+            if (cancelled) {
+              persistence.destroy();
+              ydoc.destroy();
+              return;
+            }
+            const webrtc = createWebRTCProvider(ydoc, doc.id);
+            providers.push({
+              destroy: () => {
+                webrtc.destroy();
+                persistence.destroy();
+                ydoc.destroy();
+              },
+            });
+            // Purge fully after 7 days
+            if (Date.now() - (doc.deletedAt ?? 0) > 7 * 24 * 60 * 60 * 1000) {
+              webrtc.destroy();
+              persistence.destroy();
+              ydoc.destroy();
+              void deleteDocumentRecord(doc.id);
+              void purgeLocalDocument(doc.id);
+            }
+          });
+        }
+
+        // Shared docs: sync via WebRTC then check if deleted by owner
+        const sharedDocs = activeDocs.filter((d) => !d.isOwner);
+        for (const doc of sharedDocs) {
+          const ydoc = createYDoc();
+          const persistence = createIndexedDBProvider(ydoc, doc.id);
+          persistence.whenSynced.then(() => {
+            if (cancelled) {
+              persistence.destroy();
+              ydoc.destroy();
+              return;
+            }
+            // Already deleted locally (from a previous sync)
+            if (isDocumentDeleted(ydoc)) {
+              persistence.destroy();
+              ydoc.destroy();
+              void deleteDocumentRecord(doc.id);
+              void purgeLocalDocument(doc.id);
+              void deleteDocumentAccess(doc.id);
+              void deleteVersionsByDoc(doc.id);
+              setDocs((prev) => prev.filter((d) => d.id !== doc.id));
+              return;
+            }
+            // Connect to room to receive deletion from owner
+            const webrtc = createWebRTCProvider(ydoc, doc.id);
+            const meta = ydoc.getMap("meta");
+            const handler = () => {
+              if (isDocumentDeleted(ydoc)) {
+                meta.unobserve(handler);
+                webrtc.destroy();
+                persistence.destroy();
+                ydoc.destroy();
+                void deleteDocumentRecord(doc.id);
+                void purgeLocalDocument(doc.id);
+                void deleteDocumentAccess(doc.id);
+                void deleteVersionsByDoc(doc.id);
+                setDocs((prev) => prev.filter((d) => d.id !== doc.id));
+              }
+            };
+            meta.observe(handler);
+            providers.push({
+              destroy: () => {
+                meta.unobserve(handler);
+                webrtc.destroy();
+                persistence.destroy();
+                ydoc.destroy();
+              },
+            });
+          });
+        }
       },
     );
     return () => {
       cancelled = true;
+      providers.forEach((p) => p.destroy());
     };
   }, []);
 
@@ -98,7 +191,9 @@ export default function DashboardPage() {
   async function handleConfirmOwnerDelete(): Promise<void> {
     if (!docToDelete) return;
     const id = docToDelete.id;
-    await handleDelete(id);
+    // Mark as deleted instead of removing — keeps Y.Doc for P2P propagation
+    await saveDocument({ ...docToDelete, deletedAt: Date.now() });
+    setDocs((prev) => prev.filter((d) => d.id !== id));
     setDocToDelete(null);
     void deleteDocument(id);
     void deleteDocumentAccess(id);

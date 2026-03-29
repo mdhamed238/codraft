@@ -173,9 +173,5 @@ export async function deleteDocument(roomId: string): Promise<void> {
     persistence.destroy();
     doc.destroy();
   }
-  await new Promise<void>((resolve, reject) => {
-    const req = indexedDB.deleteDatabase(roomId);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
+  // Y.Doc is kept in IndexedDB with deleted=true for P2P propagation to offline peers
 }
