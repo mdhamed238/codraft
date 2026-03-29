@@ -1,3 +1,4 @@
+import { generateUUID } from "@/lib/uuid";
 import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EditorView, basicSetup } from "codemirror";
@@ -254,7 +255,7 @@ export default function EditorPage() {
         return;
       }
       const created: DocumentAccess = {
-        accessToken: crypto.randomUUID(),
+        accessToken: generateUUID(),
         accessType: "view",
       };
       setShareState(created);
@@ -656,7 +657,7 @@ export default function EditorPage() {
                 if (!shareState) return;
                 const next: DocumentAccess = {
                   ...shareState,
-                  accessToken: crypto.randomUUID(),
+                  accessToken: generateUUID(),
                 };
                 setShareState(next);
                 void saveDocumentAccess(effectiveRoomId, next);
