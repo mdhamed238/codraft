@@ -1,8 +1,9 @@
 import { remark } from "remark";
+import remarkGfm from "remark-gfm";
 import remarkHtml from "remark-html";
 import DOMPurify from "dompurify";
 
-const processor = remark().use(remarkHtml, { sanitize: false });
+const processor = remark().use(remarkGfm).use(remarkHtml, { sanitize: false });
 
 /**
  * Convert Markdown source to sanitized HTML.
