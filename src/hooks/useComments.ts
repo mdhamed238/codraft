@@ -25,9 +25,13 @@ function toAbsolute(doc: Y.Doc, relJson: unknown): number | null {
   }
 }
 
-function buildComments(doc: Y.Doc): CommentObject[] {
+function buildComments(doc: Y.Doc): {
+  comments: CommentObject[];
+  toDelete: string[];
+} {
   const map = doc.getMap<string>("comments");
   const result: CommentObject[] = [];
+  const toDelete: string[] = [];
 
   map.forEach((json) => {
     try {
@@ -35,6 +39,11 @@ function buildComments(doc: Y.Doc): CommentObject[] {
       const start = toAbsolute(doc, stored.anchorStartRel);
       const end = toAbsolute(doc, stored.anchorEndRel);
       if (start == null || end == null) return;
+
+      if (start === end) {
+        toDelete.push(stored.id);
+        return;
+      }
 
       result.push({
         id: stored.id,
@@ -52,7 +61,10 @@ function buildComments(doc: Y.Doc): CommentObject[] {
     }
   });
 
-  return result.sort((a, b) => a.createdAt - b.createdAt);
+  return {
+    comments: result.sort((a, b) => a.createdAt - b.createdAt),
+    toDelete,
+  };
 }
 
 export function useComments(ydoc: Y.Doc) {
@@ -60,12 +72,30 @@ export function useComments(ydoc: Y.Doc) {
 
   useEffect(() => {
     const map = ydoc.getMap<string>("comments");
+    const ytext = ydoc.getText("content");
 
-    const refresh = () => setComments(buildComments(ydoc));
+    const refresh = () => {
+      const { comments: built, toDelete } = buildComments(ydoc);
+      setComments(built);
+      if (toDelete.length > 0) {
+        queueMicrotask(() => {
+          ydoc.transact(() => {
+            const m = ydoc.getMap<string>("comments");
+            for (const id of toDelete) {
+              m.delete(id);
+            }
+          });
+        });
+      }
+    };
+
     refresh();
-
     map.observe(refresh);
-    return () => map.unobserve(refresh);
+    ytext.observe(refresh);
+    return () => {
+      map.unobserve(refresh);
+      ytext.unobserve(refresh);
+    };
   }, [ydoc]);
 
   const addComment = useCallback(

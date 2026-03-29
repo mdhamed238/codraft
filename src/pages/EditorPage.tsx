@@ -105,6 +105,7 @@ export default function EditorPage() {
   // Whether this doc is known (in IndexedDB) — for the "owner-absent" banner
   const [isKnownDoc, setIsKnownDoc] = useState(false);
   const [savedRole, setSavedRole] = useState<Role | null>(null);
+  const [savedTitle, setSavedTitle] = useState<string | null>(null);
 
   const [savedPeerToken, setSavedPeerToken] = useState<string | null>(null);
   const [savedTokenLoaded, setSavedTokenLoaded] = useState(!!peerToken);
@@ -126,6 +127,9 @@ export default function EditorPage() {
       setIsKnownDoc(!!doc);
       if (doc && !doc.isOwner && doc.role !== "owner") {
         setSavedRole(doc.role);
+      }
+      if (doc && (doc.isOwner || doc.role === "owner")) {
+        setSavedTitle(doc.title);
       }
       const owner = peerToken
         ? false
@@ -187,6 +191,18 @@ export default function EditorPage() {
   );
   const [exitModalOpen, setExitModalOpen] = useState(false);
   const contentAtLoadRef = useRef<string | null>(null);
+
+  // Insert H1 title for newly created documents
+  const titleInsertedRef = useRef(false);
+  useEffect(() => {
+    if (!isSynced || !savedTitle || titleInsertedRef.current) return;
+    if (savedTitle === "Document sans titre") return;
+    const ytext = getContent(ydoc);
+    if (ytext.toString().length === 0) {
+      titleInsertedRef.current = true;
+      ytext.insert(0, `# ${savedTitle}\n\n`);
+    }
+  }, [ydoc, isSynced, savedTitle]);
 
   // Capture content at load for unsaved changes detection
   useEffect(() => {
@@ -627,7 +643,7 @@ export default function EditorPage() {
                   type="button"
                   onClick={() => {
                     setExportOpen(false);
-                    exportPdf();
+                    void exportPdf(html, title);
                   }}
                   className="w-full px-4 py-2 text-left text-[14px] text-gray-700 hover:bg-gray-50"
                 >
@@ -637,17 +653,6 @@ export default function EditorPage() {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setVersionPanelOpen((v) => !v);
-              if (!versionPanelOpen) setCommentPanelOpen(false);
-            }}
-            className="rounded-lg px-2 py-1 text-white/70 hover:bg-white/10"
-            title="Historique des versions"
-          >
-            <History size={16} />
-          </button>
           <button
             type="button"
             onClick={() => {
@@ -767,7 +772,7 @@ export default function EditorPage() {
             data-print-content
             className={`flex flex-col overflow-hidden ${commentPanelOpen || versionPanelOpen ? "w-1/3" : "w-1/2"}`}
           >
-            <div className="shrink-0 border-b border-border px-4 py-1.5">
+            <div data-print-hide className="shrink-0 border-b border-border px-4 py-1.5">
               <span className="text-[13px] text-[#a0a0a0]">
                 Rendu (preview)
               </span>

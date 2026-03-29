@@ -155,18 +155,39 @@
 }
 
 /* PDF export via window.print() */
+@page {
+  margin: 1.5cm;
+}
 @media print {
-  header,
-  [data-print-hide] {
-    display: none !important;
+  /* Hide everything by default */
+  body * {
+    visibility: hidden;
+  }
+  /* Show only the print content and its children */
+  [data-print-content],
+  [data-print-content] * {
+    visibility: visible;
   }
   [data-print-content] {
+    position: absolute;
+    left: 0;
+    top: 0;
     width: 100% !important;
     height: auto !important;
     overflow: visible !important;
   }
+  /* Hide elements marked as print-hide even inside print-content */
+  [data-print-hide],
+  [data-print-hide] * {
+    visibility: hidden !important;
+    height: 0 !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+  }
   [data-print-content] .prose {
     max-width: none;
-    padding: 0;
+    padding: 2rem;
   }
 }

@@ -9,8 +9,21 @@ export function exportHtml(html: string, title: string): void {
   triggerDownload(blob, `${sanitizeFilename(title)}.html`);
 }
 
-export function exportPdf(): void {
-  setTimeout(() => window.print(), 50);
+export async function exportPdf(html: string, title: string): Promise<void> {
+  const { default: html2pdf } = await import("html2pdf.js");
+  const container = document.createElement("div");
+  container.innerHTML = buildHtmlDocument(html, title);
+  const body = container.querySelector("body");
+  const content = body ?? container;
+  await html2pdf()
+    .set({
+      margin: 10,
+      filename: `${sanitizeFilename(title)}.pdf`,
+      html2canvas: { scale: 2 },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+    })
+    .from(content)
+    .save();
 }
 
 function triggerDownload(blob: Blob, filename: string): void {
