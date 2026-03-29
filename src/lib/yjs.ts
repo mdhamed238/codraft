@@ -85,6 +85,7 @@ export function setPeerAwareness(
   provider: WebrtcProvider,
   user: { name: string; uuid: string },
   role: Role,
+  relay?: { accessToken: string; accessType: "view" | "edit" },
 ): void {
   const hexColor = hexColorFromUUID(user.uuid);
   const existing = provider.awareness.getLocalState() ?? {};
@@ -94,6 +95,10 @@ export function setPeerAwareness(
     uuid: user.uuid,
     color: colorFromUUID(user.uuid),
     role,
+    ...(relay && {
+      accessToken: relay.accessToken,
+      accessType: relay.accessType,
+    }),
     user: { name: user.name, color: hexColor, colorLight: hexColor + "33" },
   });
 }
@@ -103,6 +108,8 @@ export function resolveRole(
   peerToken: string | null,
 ): ResolveRoleResult {
   const states = provider.awareness.getStates();
+
+  // Priority 1: owner is online — authoritative validation
   for (const [, state] of states) {
     const s = state as Partial<OwnerAwareness>;
     if (s.role === "owner" && s.accessToken) {
@@ -113,6 +120,16 @@ export function resolveRole(
       return { status: "invalid-token" };
     }
   }
+
+  // Priority 2: no owner, but a validated peer is relaying the token
+  for (const [, state] of states) {
+    const s = state as Partial<OwnerAwareness>;
+    if (s.role !== "owner" && s.accessToken && peerToken === s.accessToken) {
+      const role: Role = s.accessType === "edit" ? "editor" : "viewer";
+      return { status: "valid", role };
+    }
+  }
+
   return { status: "owner-absent" };
 }
 
