@@ -188,6 +188,7 @@ export default function EditorPage() {
     ydoc,
     effectiveRoomId,
     user?.username ?? "",
+    role,
   );
   const [exitModalOpen, setExitModalOpen] = useState(false);
   const contentAtLoadRef = useRef<string | null>(null);
@@ -1051,14 +1052,11 @@ export default function EditorPage() {
             <Button
               disabled={!versionLabel.trim()}
               onClick={() => {
-                void versionHistory
-                  .createManualVersion(versionLabel.trim())
-                  .then(() => {
-                    contentAtLoadRef.current = getContent(ydoc).toString();
-                    setSaveVersionModalOpen(false);
-                    setVersionLabel("");
-                    setToastMessage("Version sauvegardee");
-                  });
+                versionHistory.createManualVersion(versionLabel.trim());
+                contentAtLoadRef.current = getContent(ydoc).toString();
+                setSaveVersionModalOpen(false);
+                setVersionLabel("");
+                setToastMessage("Version sauvegardee");
               }}
             >
               Sauvegarder
@@ -1095,11 +1093,10 @@ export default function EditorPage() {
             <Button
               onClick={() => {
                 const label = `Avant depart — ${new Date().toLocaleString("fr-FR")}`;
-                void versionHistory.createManualVersion(label).then(() => {
-                  contentAtLoadRef.current = getContent(ydoc).toString();
-                  setExitModalOpen(false);
-                  navigate("/");
-                });
+                versionHistory.createManualVersion(label);
+                contentAtLoadRef.current = getContent(ydoc).toString();
+                setExitModalOpen(false);
+                navigate("/");
               }}
             >
               Sauvegarder et quitter

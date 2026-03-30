@@ -64,8 +64,13 @@ export default function VersionHistoryPanel({
 
   const handleRollback = async () => {
     if (!rollbackTarget) return;
-    await onRollback(rollbackTarget);
-    setRollbackTarget(null);
+    try {
+      await onRollback(rollbackTarget);
+      setRollbackTarget(null);
+    } catch {
+      setRollbackTarget(null);
+      alert("La restauration a échoué. La version est peut-être corrompue.");
+    }
   };
 
   const handleDelete = () => {

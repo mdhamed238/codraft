@@ -108,3 +108,30 @@ export async function countVersionsByDoc(docId: string): Promise<number> {
     req.onerror = () => reject(req.error);
   });
 }
+
+// --- Yjs serialization helpers ---
+
+function uint8ToBase64(arr: Uint8Array): string {
+  return btoa(Array.from(arr, (b) => String.fromCharCode(b)).join(""));
+}
+
+function base64ToUint8(b64: string): Uint8Array {
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+}
+
+export function serializeVersionRecord(record: VersionRecord): string {
+  const { snapshotData, ...rest } = record;
+  return JSON.stringify({
+    ...rest,
+    snapshotDataBase64: uint8ToBase64(snapshotData),
+  });
+}
+
+export function deserializeVersionRecord(json: string): VersionRecord {
+  const parsed = JSON.parse(json) as Record<string, unknown>;
+  const { snapshotDataBase64, ...rest } = parsed;
+  return {
+    ...rest,
+    snapshotData: base64ToUint8(snapshotDataBase64 as string),
+  } as VersionRecord;
+}
