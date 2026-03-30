@@ -29,6 +29,10 @@ export function getMeta(doc: Y.Doc): Y.Map<unknown> {
   return doc.getMap("meta");
 }
 
+export function getVersions(doc: Y.Doc): Y.Map<string> {
+  return doc.getMap("versions");
+}
+
 export function createWebRTCProvider(
   doc: Y.Doc,
   roomId: string,

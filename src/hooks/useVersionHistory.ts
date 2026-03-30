@@ -1,60 +1,74 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import * as Y from "yjs";
 import { generateUUID } from "@/lib/uuid";
-import { getContent } from "@/lib/yjs";
+import { getContent, getVersions } from "@/lib/yjs";
 import {
-  getVersionsByDoc,
-  saveVersion,
-  deleteVersion as deleteVersionRecord,
+  serializeVersionRecord,
+  deserializeVersionRecord,
   type VersionRecord,
 } from "@/lib/versionStore";
 import { enforceVersionLimit } from "@/lib/versionCleanup";
 import { getContentFromSnapshot, restoreVersion } from "@/lib/versionRestore";
+import type { Role } from "@/types";
 
 export function useVersionHistory(
   ydoc: Y.Doc | null,
   docId: string,
   userName: string,
+  role: Role,
 ) {
   const [versions, setVersions] = useState<VersionRecord[]>([]);
-  const [loading, setLoading] = useState(false);
 
-  const refresh = useCallback(async () => {
-    if (!docId) return;
-    setLoading(true);
-    const list = await getVersionsByDoc(docId);
-    setVersions(list);
-    setLoading(false);
-  }, [docId]);
+  // Reactively sync versions from the Yjs map — updates whenever any peer adds/removes a version
+  useEffect(() => {
+    if (!ydoc) return;
+    const map = getVersions(ydoc);
+    const sync = () => {
+      const list: VersionRecord[] = [];
+      map.forEach((json) => {
+        try {
+          list.push(deserializeVersionRecord(json));
+        } catch {
+          // skip malformed entries
+        }
+      });
+      setVersions(list.sort((a, b) => b.createdAt - a.createdAt));
+    };
+    sync(); // initial read
+    map.observe(sync);
+    return () => map.unobserve(sync);
+  }, [ydoc]);
+
+  // No-op: state is kept in sync via the Yjs observer above
+  const refresh = useCallback(() => {}, []);
 
   const createManualVersion = useCallback(
-    async (label: string) => {
+    (label: string) => {
       if (!ydoc || !docId) return;
       const content = getContent(ydoc).toString();
       const snapshot = Y.snapshot(ydoc);
-      const snapshotData = Y.encodeSnapshot(snapshot);
-      await saveVersion({
+      const record: VersionRecord = {
         id: generateUUID(),
         docId,
         label,
         createdAt: Date.now(),
         createdBy: userName,
         type: "manual",
-        snapshotData,
+        snapshotData: Y.encodeSnapshot(snapshot),
         contentPreview: content.slice(0, 200),
-      });
-      await enforceVersionLimit(docId);
-      await refresh();
+      };
+      getVersions(ydoc).set(record.id, serializeVersionRecord(record));
+      enforceVersionLimit(ydoc);
     },
-    [ydoc, docId, userName, refresh],
+    [ydoc, docId, userName],
   );
 
   const deleteVersion = useCallback(
-    async (id: string) => {
-      await deleteVersionRecord(id);
-      await refresh();
+    (id: string) => {
+      if (!ydoc) return;
+      getVersions(ydoc).delete(id);
     },
-    [refresh],
+    [ydoc],
   );
 
   const previewVersion = useCallback(
@@ -72,29 +86,37 @@ export function useVersionHistory(
   const rollback = useCallback(
     async (version: VersionRecord) => {
       if (!ydoc || !docId) return;
+      if (role !== "editor" && role !== "owner") return;
       // Save current state before rollback
       const currentContent = getContent(ydoc).toString();
-      const currentSnapshot = Y.snapshot(ydoc);
-      await saveVersion({
+      const preRollback: VersionRecord = {
         id: generateUUID(),
         docId,
         label: `Pre-restauration — ${new Date().toLocaleString("fr-FR")}`,
         createdAt: Date.now(),
         createdBy: userName,
         type: "manual",
-        snapshotData: Y.encodeSnapshot(currentSnapshot),
+        snapshotData: Y.encodeSnapshot(Y.snapshot(ydoc)),
         contentPreview: currentContent.slice(0, 200),
-      });
+      };
+      getVersions(ydoc).set(
+        preRollback.id,
+        serializeVersionRecord(preRollback),
+      );
       // Restore the selected version
-      restoreVersion(ydoc, version.snapshotData);
-      await refresh();
+      try {
+        restoreVersion(ydoc, version.snapshotData);
+      } catch (e) {
+        console.error(e);
+        throw e;
+      }
     },
-    [ydoc, docId, userName, refresh],
+    [ydoc, docId, userName, role],
   );
 
   return {
     versions,
-    loading,
+    loading: false,
     refresh,
     createManualVersion,
     deleteVersion,

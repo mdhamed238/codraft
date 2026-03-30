@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import * as Y from "yjs";
 import { generateUUID } from "@/lib/uuid";
-import { getContent } from "@/lib/yjs";
-import { saveVersion } from "@/lib/versionStore";
+import { getContent, getVersions } from "@/lib/yjs";
+import { serializeVersionRecord } from "@/lib/versionStore";
 import { enforceVersionLimit } from "@/lib/versionCleanup";
 
 const AUTO_SAVE_INTERVAL = 5 * 60 * 1000; // 5 minutes
@@ -25,17 +25,18 @@ export function useAutoSnapshot(
 
       const snapshot = Y.snapshot(ydoc);
       const snapshotData = Y.encodeSnapshot(snapshot);
-
-      saveVersion({
+      const record = {
         id: generateUUID(),
         docId,
         label: `Auto-save — ${new Date().toLocaleString("fr-FR")}`,
         createdAt: Date.now(),
         createdBy: userName,
-        type: "auto",
+        type: "auto" as const,
         snapshotData,
         contentPreview: content.slice(0, 200),
-      }).then(() => enforceVersionLimit(docId));
+      };
+      getVersions(ydoc).set(record.id, serializeVersionRecord(record));
+      enforceVersionLimit(ydoc);
     };
 
     // Initialize last content so we don't snapshot immediately

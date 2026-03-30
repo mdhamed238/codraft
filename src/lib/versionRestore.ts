@@ -13,10 +13,15 @@ export function getContentFromSnapshot(
 }
 
 export function restoreVersion(doc: Y.Doc, snapshotData: Uint8Array): void {
-  const oldContent = getContentFromSnapshot(doc, snapshotData);
-  const ytext = getContent(doc);
-  doc.transact(() => {
-    ytext.delete(0, ytext.length);
-    ytext.insert(0, oldContent);
-  });
+  try {
+    const oldContent = getContentFromSnapshot(doc, snapshotData);
+    const ytext = getContent(doc);
+    doc.transact(() => {
+      ytext.delete(0, ytext.length);
+      ytext.insert(0, oldContent);
+    });
+  } catch (e) {
+    console.error("Failed to restore version:", e);
+    throw new Error("Version restoration failed — snapshot may be corrupt");
+  }
 }
