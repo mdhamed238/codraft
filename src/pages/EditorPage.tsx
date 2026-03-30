@@ -33,6 +33,13 @@ import {
   Download,
 } from "lucide-react";
 import { Button, Modal, Toast, Banner } from "@/components/ui";
+import MarkdownToolbar from "@/components/MarkdownToolbar";
+import {
+  toggleBold,
+  toggleItalic,
+  toggleStrikethrough,
+  insertLink,
+} from "@/lib/markdownFormatting";
 import { useAutoSnapshot } from "@/hooks/useAutoSnapshot";
 import { useVersionHistory } from "@/hooks/useVersionHistory";
 import VersionHistoryPanel from "@/components/VersionHistoryPanel";
@@ -93,6 +100,7 @@ export default function EditorPage() {
     setEditorEl(node);
   }, []);
   const viewRef = useRef<EditorView | null>(null);
+  const handleClickCommentRangeRef = useRef<(id: string) => void>(() => {});
   const [html, setHtml] = useState("");
   const [content, setContent] = useState("");
   const [title, setTitle] = useState("CoDraft");
@@ -256,6 +264,9 @@ export default function EditorPage() {
     },
     [commentPanelOpen],
   );
+
+  // Keep ref in sync so the CodeMirror click handler always uses the latest version
+  handleClickCommentRangeRef.current = handleClickCommentRange;
 
   // Warn on browser tab close/refresh if unsaved changes
   useEffect(() => {
@@ -465,7 +476,37 @@ export default function EditorPage() {
       extensions: [
         basicSetup,
         markdown(),
-        keymap.of([indentWithTab]),
+        keymap.of([
+          indentWithTab,
+          {
+            key: "Mod-b",
+            run: (v) => {
+              toggleBold(v);
+              return true;
+            },
+          },
+          {
+            key: "Mod-i",
+            run: (v) => {
+              toggleItalic(v);
+              return true;
+            },
+          },
+          {
+            key: "Mod-k",
+            run: (v) => {
+              insertLink(v);
+              return true;
+            },
+          },
+          {
+            key: "Mod-Shift-x",
+            run: (v) => {
+              toggleStrikethrough(v);
+              return true;
+            },
+          },
+        ]),
         closeBrackets(),
         EditorState.languageData.of(() => [
           {
@@ -479,7 +520,7 @@ export default function EditorPage() {
         commentCompartmentRef.current.of(commentsFacet.of(comments)),
         focusedCommentField,
         highlightPlugin,
-        commentClickHandler(handleClickCommentRange),
+        commentClickHandler((id) => handleClickCommentRangeRef.current(id)),
         EditorView.updateListener.of((update) => {
           if (update.selectionSet) {
             const sel = update.state.selection.main;
@@ -512,15 +553,8 @@ export default function EditorPage() {
     return () => {
       view.destroy();
     };
-  }, [
-    editorEl,
-    ydoc,
-    provider,
-    role,
-    isLoading,
-    handleClickCommentRange,
-    comments,
-  ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editorEl, ydoc, provider, role, isLoading]);
 
   // Reconfigure comment highlights when comments change
   useEffect(() => {
@@ -747,6 +781,7 @@ export default function EditorPage() {
                 Markdown (source)
               </span>
             </div>
+            <MarkdownToolbar viewRef={viewRef} role={role} />
             <div ref={editorRefCallback} className="flex-1 overflow-hidden" />
             {content.length > 0 && (
               <div className="shrink-0 border-t border-border px-4 py-1 text-[12px] text-[#a0a0a0] select-none">
