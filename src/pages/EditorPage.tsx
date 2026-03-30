@@ -511,7 +511,15 @@ export default function EditorPage() {
     return () => {
       view.destroy();
     };
-  }, [editorEl, ydoc, provider, role, isLoading, handleClickCommentRange]);
+  }, [
+    editorEl,
+    ydoc,
+    provider,
+    role,
+    isLoading,
+    handleClickCommentRange,
+    comments,
+  ]);
 
   // Reconfigure comment highlights when comments change
   useEffect(() => {
