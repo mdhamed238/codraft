@@ -45,7 +45,6 @@ export default function DashboardPage() {
   const [newTitle, setNewTitle] = useState("");
   const [showBanner, setShowBanner] = useState(false);
   const [warningAlreadyShown, setWarningAlreadyShown] = useState(false);
-  const [pendingNavigate, setPendingNavigate] = useState<string | null>(null);
   const [docToDelete, setDocToDelete] = useState<DocRecord | null>(null);
 
   const filteredDocs = useMemo(() => {
@@ -171,11 +170,13 @@ export default function DashboardPage() {
     setDocs((prev) => [doc, ...prev]);
     setModalOpen(false);
     setNewTitle("");
+    // Always navigate to the editor after creating a document
+    navigate(`/doc/${doc.id}`);
+    // Still show the warning banner if it hasn't been shown before
     if (!warningAlreadyShown) {
-      setPendingNavigate(`/doc/${doc.id}`);
       setShowBanner(true);
-    } else {
-      navigate(`/doc/${doc.id}`);
+      setWarningAlreadyShown(true);
+      void setDataWarningShown();
     }
   }
 
@@ -349,12 +350,6 @@ export default function DashboardPage() {
             message="Vos documents vivent dans ce navigateur. Ne videz pas les données du site."
             onDismiss={() => {
               setShowBanner(false);
-              setWarningAlreadyShown(true);
-              void setDataWarningShown();
-              if (pendingNavigate) {
-                navigate(pendingNavigate);
-                setPendingNavigate(null);
-              }
             }}
           />
         )}
