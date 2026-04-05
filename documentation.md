@@ -1,6 +1,6 @@
 # Documentation Technique — CoDraft
 
-## Table des matieres
+## Table des matières
 
 1. [Introduction](#1-introduction)
 2. [Stack technique](#2-stack-technique)
@@ -8,99 +8,99 @@
 4. [Architecture globale](#4-architecture-globale)
 5. [Authentification et gestion utilisateur](#5-authentification-et-gestion-utilisateur)
 6. [Dashboard — Gestion des documents](#6-dashboard--gestion-des-documents)
-7. [Editeur collaboratif](#7-editeur-collaboratif)
-8. [Synchronisation temps reel — Yjs + WebRTC](#8-synchronisation-temps-reel--yjs--webrtc)
-9. [Apercu Markdown](#9-apercu-markdown)
-10. [Systeme de commentaires](#10-systeme-de-commentaires)
+7. [Éditeur collaboratif](#7-editeur-collaboratif)
+8. [Synchronisation temps réel — Yjs + WebRTC](#8-synchronisation-temps-reel--yjs--webrtc)
+9. [Aperçu Markdown](#9-apercu-markdown)
+10. [Système de commentaires](#10-systeme-de-commentaires)
 11. [Historique des versions](#11-historique-des-versions)
-12. [Presence et Awareness](#12-presence-et-awareness)
-13. [Controle d'acces et partage](#13-controle-dacces-et-partage)
+12. [Présence et Awareness](#12-presence-et-awareness)
+13. [Contrôle d'accès et partage](#13-controle-dacces-et-partage)
 14. [Export (Markdown, HTML, PDF)](#14-export-markdown-html-pdf)
-15. [Support hors-ligne](#15-support-hors-ligne)
+15. [Support hors ligne](#15-support-hors-ligne)
 16. [Suppression et propagation P2P](#16-suppression-et-propagation-p2p)
 17. [Stockage local — IndexedDB](#17-stockage-local--indexeddb)
 18. [Composants UI](#18-composants-ui)
-19. [Systeme de types TypeScript](#19-systeme-de-types-typescript)
-20. [Configuration, CI/CD et deploiement](#20-configuration-cicd-et-deploiement)
-21. [Flux de donnees complets](#21-flux-de-donnees-complets)
+19. [Système de types TypeScript](#19-systeme-de-types-typescript)
+20. [Configuration, CI/CD et déploiement](#20-configuration-cicd-et-deploiement)
+21. [Flux de données complets](#21-flux-de-donnees-complets)
 
 ---
 
 ## 1. Introduction
 
-CoDraft est un editeur collaboratif Markdown en temps reel, entierement pair-a-pair (P2P), sans serveur backend. Toutes les donnees restent dans le navigateur des utilisateurs. La synchronisation entre pairs se fait via WebRTC, et un serveur de signalisation (WebSocket) sert uniquement a etablir la connexion initiale entre les pairs — aucune donnee de document ne transite par ce serveur.
+CoDraft est un éditeur collaboratif Markdown en temps réel, entièrement pair à pair (P2P), sans serveur backend. Toutes les données restent dans le navigateur des utilisateurs. La synchronisation entre pairs se fait via WebRTC, et un serveur de signalisation (WebSocket) sert uniquement à établir la connexion initiale entre les pairs — aucune donnée de document ne transite par ce serveur.
 
 **Principes fondamentaux :**
 
 - **Zero-knowledge** : aucun serveur ne stocke ni ne voit le contenu des documents
-- **Offline-first** : les modifications sont persistees localement via IndexedDB et synchronisees automatiquement a la reconnexion
-- **CRDT** : la resolution de conflits est automatique grace a Yjs (Conflict-free Replicated Data Type)
-- **Sans compte** : l'utilisateur choisit un pseudo, un UUID est genere localement
+- **Offline-first** : les modifications sont persistées localement via IndexedDB et synchronisées automatiquement à la reconnexion
+- **CRDT** : la résolution de conflits est automatique grâce à Yjs (Conflict-free Replicated Data Type)
+- **Sans compte** : l'utilisateur choisit un pseudo, un UUID est généré localement
 
 ---
 
 ## 2. Stack technique
 
-| Couche | Technologie | Version | Role |
+| Couche | Technologie | Version | Rôle |
 |--------|------------|---------|------|
 | **Framework** | React | 19.2.4 | Interface utilisateur (hooks fonctionnels) |
 | **Langage** | TypeScript | ~5.9.3 | Typage statique strict |
 | **Build** | Vite | 8.0.1 | Bundling, HMR, dev server |
 | **Styling** | Tailwind CSS | 4.2.2 | Classes utilitaires CSS |
 | **Routing** | React Router DOM | 7.13.2 | Navigation SPA (`/welcome`, `/`, `/doc/:roomId`) |
-| **Editeur** | CodeMirror | 6.0.2 | Editeur de code avec syntaxe Markdown |
-| **CRDT** | Yjs | 13.6.30 | Structures de donnees reparties sans conflit |
-| **P2P** | y-webrtc | 10.3.0 | Synchronisation pair-a-pair via WebRTC |
-| **Persistence** | y-indexeddb | 9.0.12 | Sauvegarde locale du Y.Doc dans IndexedDB |
-| **Binding editeur** | y-codemirror.next | 0.3.5 | Liaison entre CodeMirror 6 et Y.Text |
+| **Éditeur** | CodeMirror | 6.0.2 | Éditeur de code avec syntaxe Markdown |
+| **CRDT** | Yjs | 13.6.30 | Structures de données réparties sans conflit |
+| **P2P** | y-webrtc | 10.3.0 | Synchronisation pair à pair via WebRTC |
+| **Persistance** | y-indexeddb | 9.0.12 | Sauvegarde locale du Y.Doc dans IndexedDB |
+| **Binding éditeur** | y-codemirror.next | 0.3.5 | Liaison entre CodeMirror 6 et Y.Text |
 | **Markdown** | remark + remark-gfm + remark-html | 15/4/16 | Parsing et rendu Markdown → HTML |
-| **Securite XSS** | DOMPurify | 3.3.3 | Nettoyage du HTML genere |
-| **PDF** | html2pdf.js | 0.14.0 | Export PDF cote client |
+| **Sécurité XSS** | DOMPurify | 3.3.3 | Nettoyage du HTML généré |
+| **PDF** | html2pdf.js | 0.14.0 | Export PDF côté client |
 | **Diff** | diff | 8.0.4 | Comparaison ligne par ligne de versions |
-| **Icones** | lucide-react | 1.0.1 | Icones SVG (Trash, Users, Save, etc.) |
+| **Icônes** | lucide-react | 1.0.1 | Icônes SVG (Trash, Users, Save, etc.) |
 | **Polices** | Montserrat + JetBrains Mono | — | Google Fonts (sans-serif + monospace) |
 
 **Scripts npm :**
 
 ```bash
-npm run dev          # Serveur de developpement Vite (port 5173 par defaut)
+npm run dev          # Serveur de développement Vite (port 5173 par défaut)
 npm run signaling    # Lance le serveur de signalisation y-webrtc (port 4444)
 npm run build        # Compilation TypeScript + build Vite → dist/
 npm run lint         # ESLint sur tout le projet
 npm run test         # Tests via Vitest
-npm run format       # Formattage Prettier
-npm run format:check # Verification du formattage (CI)
-npm run preview      # Apercu du build de production
+npm run format       # Formatage Prettier
+npm run format:check # Vérification du formatage (CI)
+npm run preview      # Aperçu du build de production
 ```
 
 ---
 
 ## 3. Structure du projet
 
-```
+``` 
 src/
-├── App.tsx                         # Routeur React (routes protegees)
-├── main.tsx                        # Point d'entree React DOM
+├── App.tsx                         # Routeur React (routes protégées)
+├── main.tsx                        # Point d'entrée React DOM
 ├── index.css                       # Styles globaux + prose Markdown + print
 ├── globals.css                     # Variables CSS (:root) + highlights commentaires
 │
 ├── pages/
 │   ├── WelcomePage.tsx             # Page d'accueil (saisie du pseudo)
-│   ├── DashboardPage.tsx           # Liste des documents, creation, suppression
-│   └── EditorPage.tsx              # Editeur collaboratif (fichier principal ~700 lignes)
+│   ├── DashboardPage.tsx           # Liste des documents, création, suppression
+│   └── EditorPage.tsx              # Éditeur collaboratif (fichier principal ~700 lignes)
 │
 ├── components/
-│   ├── CommentPanel.tsx            # Panneau lateral des commentaires
+│   ├── CommentPanel.tsx            # Panneau latéral des commentaires
 │   ├── PresenceBar.tsx             # Barre des utilisateurs en ligne
 │   ├── VersionHistoryPanel.tsx     # Panneau d'historique des versions
-│   ├── VersionPreviewModal.tsx     # Modal d'apercu d'une version
+│   ├── VersionPreviewModal.tsx     # Modal d'aperçu d'une version
 │   ├── VersionDiffModal.tsx        # Modal de diff entre versions
 │   └── ui/
-│       ├── Button.tsx              # Bouton reutilisable (5 variantes)
-│       ├── Badge.tsx               # Badge de role (Proprietaire/Editeur/Lecteur)
+│       ├── Button.tsx              # Bouton réutilisable (5 variantes)
+│       ├── Badge.tsx               # Badge de rôle (Propriétaire/Éditeur/Lecteur)
 │       ├── Banner.tsx              # Bandeau de notification (6 variantes)
 │       ├── Avatar.tsx              # Avatar utilisateur avec initiales
-│       ├── Modal.tsx               # Dialogue modal generique
+│       ├── Modal.tsx               # Dialogue modal générique
 │       └── Toast.tsx               # Notification temporaire auto-dismiss
 │
 ├── hooks/
@@ -110,13 +110,13 @@ src/
 │   ├── useVersionHistory.ts        # Snapshots, preview, rollback, diff
 │   ├── useAutoSnapshot.ts          # Auto-sauvegarde toutes les 5 minutes
 │   ├── useUser.ts                  # Profil utilisateur (pseudo + UUID)
-│   ├── useNetworkStatus.ts         # Detection online/offline
-│   └── useClickOutside.ts          # Detection clic hors d'un element
+│   ├── useNetworkStatus.ts         # Détection online/offline
+│   └── useClickOutside.ts          # Détection clic hors d'un élément
 │
 ├── lib/
 │   ├── yjs.ts                      # Fonctions Yjs : Y.Doc, providers, awareness, roles
 │   ├── markdown.ts                 # Rendu Markdown → HTML (remark + DOMPurify)
-│   ├── documentStore.ts            # IndexedDB : metadonnees documents
+│   ├── documentStore.ts            # IndexedDB : métadonnées documents
 │   ├── userStore.ts                # IndexedDB : profil utilisateur + tokens
 │   ├── versionStore.ts             # IndexedDB : snapshots de versions
 │   ├── versionRestore.ts           # Restauration depuis snapshot Yjs
@@ -125,17 +125,17 @@ src/
 │   ├── commentHighlights.ts        # Plugin CodeMirror : surlignage commentaires
 │   ├── userColors.ts               # Palette de 8 couleurs utilisateur
 │   ├── clipboard.ts                # Copie dans le presse-papiers
-│   └── uuid.ts                     # Generation UUID v4
+│   └── uuid.ts                     # Génération UUID v4
 │
 └── types/
-    └── index.ts                    # Types partages (Role, TokenStatus, etc.)
+    └── index.ts                    # Types partagés (Role, TokenStatus, etc.)
 ```
 
 ---
 
 ## 4. Architecture globale
 
-```
+``` 
 ┌─────────────────────────────────────────────────────────────────┐
 │                        Couche UI (React)                        │
 │  WelcomePage → DashboardPage → EditorPage                       │
@@ -149,7 +149,7 @@ src/
 └──────────────────────────┬──────────────────────────────────────┘
                            │
 ┌──────────────────────────▼──────────────────────────────────────┐
-│                     Couche Bibliotheques                         │
+│                     Couche Bibliothèques                         │
 │  Yjs (CRDT)  ·  CodeMirror 6  ·  y-codemirror.next             │
 │  remark (Markdown)  ·  DOMPurify  ·  html2pdf.js  ·  diff      │
 └──────────┬───────────────────────────────────┬──────────────────┘
@@ -175,14 +175,14 @@ src/
             └────────────────┘
 ```
 
-**Flux de donnees principal :**
+**Flux de données principal :**
 
 1. L'utilisateur tape dans CodeMirror
-2. `y-codemirror.next` convertit les modifications en operations Yjs sur `Y.Text("content")`
-3. Yjs encode les changements et les diffuse via le `WebrtcProvider` a tous les pairs connectes
-4. En parallele, le `IndexeddbPersistence` sauvegarde l'etat du `Y.Doc` dans IndexedDB
-5. Les pairs recoivent les updates, leur `Y.Doc` local est mis a jour automatiquement (CRDT)
-6. Le contenu Markdown est rendu en HTML via `renderMarkdown()` dans le panneau d'apercu
+2. `y-codemirror.next` convertit les modifications en opérations Yjs sur `Y.Text("content")`
+3. Yjs encode les changements et les diffuse via le `WebrtcProvider` à tous les pairs connectés
+4. En parallèle, le `IndexeddbPersistence` sauvegarde l'état du `Y.Doc` dans IndexedDB
+5. Les pairs reçoivent les updates, leur `Y.Doc` local est mis à jour automatiquement (CRDT)
+6. Le contenu Markdown est rendu en HTML via `renderMarkdown()` dans le panneau d'aperçu
 
 ---
 
@@ -190,19 +190,19 @@ src/
 
 ### 5.1. Fonctionnement
 
-CoDraft n'a **pas de systeme d'authentification classique** (pas de login/mot de passe, pas de serveur d'auth). L'utilisateur choisit simplement un pseudo, et un UUID v4 est genere cote client.
+CoDraft n'a **pas de système d'authentification classique** (pas de login/mot de passe, pas de serveur d'auth). L'utilisateur choisit simplement un pseudo, et un UUID v4 est généré côté client.
 
 ### 5.2. Page d'accueil — `src/pages/WelcomePage.tsx`
 
-**Etapes :**
+**Étapes :**
 
 1. L'utilisateur arrive sur `/welcome`
 2. Il saisit un pseudo dans un champ texte
-3. **Validation** : le pseudo doit faire entre 3 et 20 caracteres
-4. Au submit, `saveUser(username)` est appele :
-   - Genere un UUID via `generateUUID()` (`src/lib/uuid.ts`)
-   - Persiste `{ username, uuid }` dans IndexedDB (base `codraft-user`, cle `"current"`)
-5. Redirection vers `/` (dashboard) ou vers la page d'origine si l'utilisateur avait ete redirige
+3. **Validation** : le pseudo doit faire entre 3 et 20 caractères
+4. Au submit, `saveUser(username)` est appelé :
+   - Génère un UUID via `generateUUID()` (`src/lib/uuid.ts`)
+   - Persiste `{ username, uuid }` dans IndexedDB (base `codraft-user`, clé `"current"`)
+5. Redirection vers `/` (dashboard) ou vers la page d'origine si l'utilisateur avait été redirigé
 
 ### 5.3. Hook `useUser` — `src/hooks/useUser.ts`
 
@@ -216,7 +216,7 @@ export function useUser(): {
 
 - Au montage, charge l'utilisateur depuis IndexedDB via `getUser()`
 - Expose `isLoading` pour afficher un indicateur de chargement
-- `saveUser()` genere un UUID, persiste dans IndexedDB, et met a jour le state
+- `saveUser()` génère un UUID, persiste dans IndexedDB, et met à jour le state
 
 ### 5.4. Protection des routes — `src/App.tsx`
 
@@ -231,25 +231,25 @@ function RequireUser({ children }) {
 }
 ```
 
-Les routes `/` et `/doc/:roomId` sont protegees : si aucun utilisateur n'est enregistre dans IndexedDB, redirection vers `/welcome`.
+Les routes `/` et `/doc/:roomId` sont protégées : si aucun utilisateur n'est enregistré dans IndexedDB, redirection vers `/welcome`.
 
 ### 5.5. Stockage — `src/lib/userStore.ts`
 
 Base IndexedDB : `codraft-user`, store `"user"`.
 
-| Cle | Contenu | Description |
+| Clé | Contenu | Description |
 |-----|---------|-------------|
 | `"current"` | `{ username, uuid }` | Profil utilisateur |
-| `"dataWarningShown"` | `true` | Indicateur que l'avertissement de persistence a ete montre |
-| `"docAccess:{docId}"` | `{ accessToken, accessType }` | Token d'acces pour les documents partages |
+| `"dataWarningShown"` | `true` | Indicateur que l'avertissement de persistance a été montré |
+| `"docAccess:{docId}"` | `{ accessToken, accessType }` | Token d'accès pour les documents partagés |
 
-**Fonctions exportees :**
+**Fonctions exportées :**
 
 - `getUser()` / `saveUser(username, uuid)` — profil utilisateur
-- `getDataWarningShown()` / `setDataWarningShown()` — avertissement premiere utilisation
+- `getDataWarningShown()` / `setDataWarningShown()` — avertissement première utilisation
 - `getDocumentAccess(docId)` / `saveDocumentAccess(docId, access)` / `deleteDocumentAccess(docId)` — tokens de partage
 
-### 5.6. Generation d'UUID — `src/lib/uuid.ts`
+### 5.6. Génération d'UUID — `src/lib/uuid.ts`
 
 ```typescript
 export function generateUUID(): string {
@@ -264,7 +264,7 @@ export function generateUUID(): string {
 }
 ```
 
-Utilise `crypto.randomUUID()` si disponible (navigateurs modernes), sinon un fallback base sur `Math.random()`.
+Utilise `crypto.randomUUID()` si disponible (navigateurs modernes), sinon un fallback basé sur `Math.random()`.
 
 ---
 
@@ -276,26 +276,26 @@ Le dashboard est la page principale (`/`) qui affiche la liste des documents de 
 
 ### 6.2. Chargement initial
 
-A l'ouverture du dashboard, un `useEffect` execute :
+A l'ouverture du dashboard, un `useEffect` exécute :
 
 1. **Charge la liste des documents** depuis IndexedDB via `getDocumentList()`
-2. **Separe les documents actifs et supprimes** :
+2. **Sépare les documents actifs et supprimés** :
    - Documents actifs : `deletedAt` est `undefined`
-   - Documents supprimes par le proprietaire : `deletedAt` est defini ET `isOwner === true`
-3. **Synchronisation des suppressions** (documents dont on est proprietaire) :
-   - Pour chaque document supprime par le proprietaire, ouvre une connexion Y.Doc + WebRTC pendant 400ms pour propager le flag `meta.deleted = true` aux pairs en ligne
+   - Documents supprimés par le propriétaire : `deletedAt` est défini ET `isOwner === true`
+3. **Synchronisation des suppressions** (documents dont on est propriétaire) :
+   - Pour chaque document supprimé par le propriétaire, ouvre une connexion Y.Doc + WebRTC pendant 400ms pour propager le flag `meta.deleted = true` aux pairs en ligne
    - Cela permet aux pairs qui sont en ligne de recevoir la notification de suppression
-4. **Verification des documents partages** :
-   - Pour chaque document partage (non proprietaire), charge le Y.Doc depuis IndexedDB
-   - Verifie si `meta.deleted === true` (le proprietaire a supprime)
+4. **Vérification des documents partagés** :
+   - Pour chaque document partagé (non propriétaire), charge le Y.Doc depuis IndexedDB
+   - Vérifie si `meta.deleted === true` (le propriétaire a supprimé)
    - Si oui, marque le document avec `deletedAt` dans la liste locale
-5. **Purge apres 7 jours** :
-   - Les documents avec `deletedAt` > 7 jours sont definitivement supprimes de IndexedDB
+5. **Purge après 7 jours** :
+   - Les documents avec `deletedAt` > 7 jours sont définitivement supprimés de IndexedDB
    - Utilise `purgeLocalDocument(roomId)` pour supprimer la base Y.Doc correspondante
    - Utilise `deleteVersionsByDoc(docId)` pour supprimer l'historique des versions
-   - Utilise `deleteDocumentRecord(docId)` pour supprimer les metadonnees
+   - Utilise `deleteDocumentRecord(docId)` pour supprimer les métadonnées
 
-### 6.3. Creation d'un document
+### 6.3. Création d'un document
 
 ```typescript
 async function handleCreate() {
@@ -312,16 +312,16 @@ async function handleCreate() {
 }
 ```
 
-- Genere un UUID comme identifiant de room
-- Persiste les metadonnees dans IndexedDB
-- Navigue vers l'editeur `/doc/{id}`
+- Génère un UUID comme identifiant de room
+- Persiste les métadonnées dans IndexedDB
+- Navigue vers l'éditeur `/doc/{id}`
 
 ### 6.4. Suppression d'un document
 
-**Si proprietaire :**
+**Si propriétaire :**
 
 1. Ouvre un modal de confirmation
-2. Marque le document comme supprime : `saveDocument({ ...doc, deletedAt: Date.now() })`
+2. Marque le document comme supprimé : `saveDocument({ ...doc, deletedAt: Date.now() })`
 3. Appelle `deleteDocument(roomId)` qui :
    - Ouvre le Y.Doc depuis IndexedDB
    - Met `meta.deleted = true`
@@ -329,33 +329,33 @@ async function handleCreate() {
    - Ferme la connexion
 4. Le document reste dans IndexedDB pendant 7 jours pour permettre la propagation
 
-**Si non-proprietaire (quitter) :**
+**Si non-propriétaire (quitter) :**
 
 1. Appelle `purgeLocalDocument(roomId)` pour supprimer le Y.Doc local
 2. Appelle `deleteVersionsByDoc(docId)` pour supprimer les versions
-3. Appelle `deleteDocumentAccess(docId)` pour supprimer le token d'acces
-4. Appelle `deleteDocumentRecord(docId)` pour supprimer les metadonnees
+3. Appelle `deleteDocumentAccess(docId)` pour supprimer le token d'accès
+4. Appelle `deleteDocumentRecord(docId)` pour supprimer les métadonnées
 
 ### 6.5. Affichage
 
 - **Recherche** : filtre les documents par titre (case-insensitive)
-- **Tri** : par date de mise a jour decroissante (le plus recent en premier)
-- **Carte de document** : titre, role (badge colore), derniere MAJ (format relatif), nombre de participants, bouton supprimer/quitter
-- **Avertissement** : a la premiere utilisation, un bandeau informe que les donnees sont locales au navigateur
+- **Tri** : par date de mise à jour décroissante (le plus récent en premier)
+- **Carte de document** : titre, rôle (badge coloré), dernière MAJ (format relatif), nombre de participants, bouton supprimer/quitter
+- **Avertissement** : à la première utilisation, un bandeau informe que les données sont locales au navigateur
 
 ### 6.6. Format temporel — `timeAgo()`
 
 ```typescript
 function timeAgo(ms: number): string {
   const seconds = Math.floor((Date.now() - ms) / 1000);
-  if (seconds < 60) return "a l'instant";
+  if (seconds < 60) return "à l'instant";
   if (minutes < 60) return `il y a ${minutes} min`;
   if (hours < 24) return `il y a ${hours} h`;
   return `il y a ${days} jour${days > 1 ? "s" : ""}`;
 }
 ```
 
-### 6.7. Stockage des metadonnees — `src/lib/documentStore.ts`
+### 6.7. Stockage des métadonnées — `src/lib/documentStore.ts`
 
 Base IndexedDB : `codraft-docs`, store `"docs"`.
 
@@ -381,13 +381,13 @@ interface DocRecord {
 
 ---
 
-## 7. Editeur collaboratif
+## 7. Éditeur collaboratif
 
 ### 7.1. Page — `src/pages/EditorPage.tsx`
 
-C'est le fichier le plus complexe du projet (~700 lignes). Il orchestre toutes les fonctionnalites : editeur, preview, commentaires, versions, partage, presence.
+C'est le fichier le plus complexe du projet (~700 lignes). Il orchestre toutes les fonctionnalités : éditeur, preview, commentaires, versions, partage, présence.
 
-### 7.2. Parametres de route
+### 7.2. Paramètres de route
 
 - **URL** : `/doc/:roomId`
 - **Hash optionnel** : `#room={roomId}&token={accessToken}` — utilise pour les liens de partage
@@ -436,7 +436,7 @@ Le hook `useYDoc` (`src/hooks/useYDoc.ts`) est le coeur de la synchronisation. I
 
 ### 7.4. Configuration de CodeMirror
 
-L'editeur est initialise dans un `useEffect` :
+L'éditeur est initialise dans un `useEffect` :
 
 ```typescript
 const view = new EditorView({
@@ -497,7 +497,7 @@ const view = new EditorView({
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-- L'editeur et l'apercu occupent chacun ~50% quand le panneau lateral est ferme, ou ~33% chacun quand le panneau est ouvert
+- L'éditeur et l'aperçu occupent chacun ~50% quand le panneau lateral est ferme, ou ~33% chacun quand le panneau est ouvert
 - Le panneau droit peut afficher soit les commentaires (`CommentPanel`), soit l'historique des versions (`VersionHistoryPanel`)
 
 ### 7.6. Observation du contenu
@@ -516,9 +516,9 @@ useEffect(() => {
 }, [ydoc]);
 ```
 
-A chaque modification du `Y.Text` (locale ou distante), le contenu brut, le HTML et le titre sont mis a jour.
+A chaque modification du `Y.Text` (locale ou distante), le contenu brut, le HTML et le titre sont mis à jour.
 
-### 7.7. Detection des modifications non sauvegardees
+### 7.7. Détection des modifications non sauvegardées
 
 ```typescript
 useEffect(() => {
@@ -532,15 +532,15 @@ useEffect(() => {
 }, [content]);
 ```
 
-Si l'utilisateur tente de quitter la page avec des modifications non sauvegardees en version, un modal personnalise s'affiche proposant de sauvegarder une version avant de partir.
+Si l'utilisateur tente de quitter la page avec des modifications non sauvegardées en version, un modal personnalise s'affiche proposant de sauvegarder une version avant de partir.
 
 ---
 
-## 8. Synchronisation temps reel — Yjs + WebRTC
+## 8. Synchronisation temps réel — Yjs + WebRTC
 
 ### 8.1. Qu'est-ce que Yjs ?
 
-Yjs est une bibliotheque CRDT (Conflict-free Replicated Data Type) qui permet la synchronisation collaborative sans serveur central. Chaque pair maintient une copie locale du document, et les modifications sont mergees automatiquement sans conflit.
+Yjs est une bibliothèque CRDT (Conflict-free Replicated Data Type) qui permet la synchronisation collaborative sans serveur central. Chaque pair maintient une copie locale du document, et les modifications sont mergees automatiquement sans conflit.
 
 ### 8.2. Structure du Y.Doc
 
@@ -627,7 +627,7 @@ export function createIndexedDBProvider(doc: Y.Doc, roomId: string): IndexeddbPe
 
 ---
 
-## 9. Apercu Markdown
+## 9. Aperçu Markdown
 
 ### 9.1. Pipeline de rendu — `src/lib/markdown.ts`
 
@@ -683,7 +683,7 @@ L'apercu utilise la classe `.prose` avec des styles personnalises pour :
 
 ---
 
-## 10. Systeme de commentaires
+## 10. Système de commentaires
 
 ### 10.1. Concept
 
@@ -974,7 +974,7 @@ Affiche la liste des versions avec :
 
 ---
 
-## 12. Presence et Awareness
+## 12. Présence et Awareness
 
 ### 12.1. Qu'est-ce que l'Awareness ?
 
@@ -1089,17 +1089,17 @@ export function usePresence(provider: WebrtcProvider | null): PresenceUser[]
 
 ---
 
-## 13. Controle d'acces et partage
+## 13. Contrôle d'accès et partage
 
-### 13.1. Modele de roles
+### 13.1. Modèle de rôles
 
-| Role | Droits |
+| Rôle | Droits |
 |------|--------|
-| **owner** (Proprietaire) | Edition, suppression, partage, gestion des versions, commentaires |
+| **owner** (Propriétaire) | Edition, suppression, partage, gestion des versions, commentaires |
 | **editor** (Editeur) | Edition, commentaires, versions. Pas de suppression ni partage |
 | **viewer** (Lecteur) | Lecture seule, commentaires (creation/lecture). Pas d'edition |
 
-### 13.2. Mecanisme de partage
+### 13.2. Mécanisme de partage
 
 1. Le proprietaire ouvre le modal "Partager"
 2. Un `accessToken` (UUID) est genere et stocke dans l'awareness du proprietaire
@@ -1148,7 +1148,7 @@ Le proprietaire peut revoquer un lien en generant un nouveau `accessToken` (bout
 |--------|---------------|-----------|
 | `pending` | En attente de validation | Indicateur de chargement |
 | `valid` | Token valide, acces accorde | Normal |
-| `invalid-token` | Token invalide ou revoque | Banniere rouge |
+| `invalid-token` | Token invalide, revoque | Banniere rouge |
 | `owner-absent` | Proprietaire hors-ligne, impossible de valider | Banniere jaune |
 
 ---
@@ -1215,7 +1215,7 @@ export async function exportPdf(html: string, title: string): Promise<void> {
 
 ---
 
-## 15. Support hors-ligne
+## 15. Support hors ligne
 
 ### 15.1. Detection — `src/hooks/useNetworkStatus.ts`
 
@@ -1390,11 +1390,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 ### 18.2. Badge — `src/components/ui/Badge.tsx`
 
-Affiche le role de l'utilisateur avec une couleur :
+Affiche le rôle de l'utilisateur avec une couleur :
 
 | Role | Label | Couleur |
 |------|-------|---------|
-| `owner` | "Proprietaire" | Bleu accent |
+| `owner` | "Propriétaire" | Bleu accent |
 | `editor` | "Editeur" | Vert |
 | `viewer` | "Lecteur" | Gris |
 
@@ -1452,7 +1452,7 @@ type ToastVariant = "info" | "success" | "warning";
 
 ---
 
-## 19. Systeme de types TypeScript
+## 19. Système de types TypeScript
 
 ### 19.1. Types centraux — `src/types/index.ts`
 
@@ -1563,7 +1563,7 @@ interface PresenceUser {
 
 ---
 
-## 20. Configuration, CI/CD et deploiement
+## 20. Configuration, CI/CD et déploiement
 
 ### 20.1. Vite — `vite.config.ts`
 
@@ -1643,7 +1643,7 @@ Pipeline en 4 stages :
 
 ---
 
-## 21. Flux de donnees complets
+## 21. Flux de données complets
 
 ### 21.1. Flux d'edition collaborative
 
@@ -1815,4 +1815,4 @@ Au prochain chargement du dashboard de chaque pair :
 
 ---
 
-*Documentation generee pour le projet CoDraft — editeur collaboratif Markdown P2P.*
+*Documentation générée pour le projet CoDraft — éditeur collaboratif Markdown P2P.*
